@@ -7,7 +7,6 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.*
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.async
 import kotlin.test.Test
 
@@ -705,7 +704,7 @@ class SimpleDataLoaderImplTest {
         )
 
         val deferredList = (0..50).map {
-            it to GlobalScope.async(Dispatchers.Default) { dataLoader.loadAsync(it) }
+            it to async(Dispatchers.Default) { dataLoader.loadAsync(it) }
         }
             .map { it.first to it.second.await() }
         dataLoader.dispatch()

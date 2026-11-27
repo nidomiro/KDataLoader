@@ -35,6 +35,12 @@ kotlin {
         }
     }
 
+    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+    wasmJs {
+        nodejs { }
+        // No browser { }: Karma tests need a Chrome with Wasm GC and exnref support (recent versions only)
+    }
+
     val nativeTargets = arrayOf(
         "linuxX64",
         "macosX64", "macosArm64",

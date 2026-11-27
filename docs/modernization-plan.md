@@ -11,4 +11,4 @@ Follow-ups after the upgrade to Java 25, Kotlin 2.4.21 and Gradle 9.9.2.
 - [x] 5. **Centralize dependency management.** Add `gradle/libs.versions.toml` (versions are currently spread over `build.gradle.kts` and `buildSrc`). Add Dependabot (`.github/dependabot.yml`: gradle and github-actions, weekly).
 - [x] 6. **Review `kotlin("reflect")` in `commonMain`.** Remove it if unused.
 - [ ] 7. **Use mise in CI.** Replace `actions/setup-java` in `ci.yml` and `publish-lib.yml` with `jdx/mise-action`, so `mise.toml` is the single source of the Java version.
-- [ ] 8. **Optional:** add a `wasmJs` target; convert `settings.gradle` to Kotlin DSL; replace `GlobalScope` in tests (delicate-API warnings).
+- [x] 8. **Optional:** add a `wasmJs` target; convert `settings.gradle` to Kotlin DSL; replace `GlobalScope` in tests (delicate-API warnings).
