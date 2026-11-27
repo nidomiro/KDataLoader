@@ -74,7 +74,6 @@ kotlin {
 
         commonMain {
             dependencies {
-                implementation(kotlin("reflect"))
                 implementation(libs.kotlinx.coroutines.core)
                 //implementation("org.jetbrains.kotlin:atomicfu:1.6.4") // Workaround for https://github.com/Kotlin/kotlinx.coroutines/issues/3305
             }
