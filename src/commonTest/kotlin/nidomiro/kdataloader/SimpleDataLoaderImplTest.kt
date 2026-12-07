@@ -731,4 +731,17 @@ class SimpleDataLoaderImplTest {
         assertThat(loadCalls[0]).hasSize(deferredList.size)
     }
 
+    @Test
+    fun loadMany_works_after_a_failed_loadMany() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl(identityBatchLoaderThatThrowsOnOddNumber())
+
+        val failing = dataLoader.loadManyAsync(1)
+        dataLoader.dispatch()
+        assertFailure { failing.await() }.hasClass(IllegalStateException::class)
+
+        val succeeding = dataLoader.loadManyAsync(2)
+        dataLoader.dispatch()
+        assertThat(succeeding.await()).isEqualTo(listOf(2))
+    }
+
 }
