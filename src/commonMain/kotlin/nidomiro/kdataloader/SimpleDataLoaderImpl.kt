@@ -133,7 +133,7 @@ open class SimpleDataLoaderImpl<K, R>(
             is ExecutionResult.Failure -> {
                 pendingLoad.deferreds.forEach { it.completeExceptionally(result.throwable) }
                 if (!options.cacheExceptions) {
-                    clear(pendingLoad.key)
+                    clearCacheEntry(pendingLoad.key)
                 }
             }
 
@@ -145,13 +145,16 @@ open class SimpleDataLoaderImpl<K, R>(
         e: Throwable
     ) {
         pendingLoads.forEach { load ->
-            clear(load.key)
+            clearCacheEntry(load.key)
             load.deferreds.forEach { it.completeExceptionally(e) }
         }
     }
 
     @Suppress("DeferredResultUnused")
-    override suspend fun clear(key: K) {
+    override suspend fun clear(key: K) = clearCacheEntry(key)
+
+    // Internal failure handling must not go through the (overridable) public clear(), which subclasses may hook
+    private suspend fun clearCacheEntry(key: K) {
         statisticsCollector.incClearMethodCalledAsync()
 
         options.cache?.clear(key)
