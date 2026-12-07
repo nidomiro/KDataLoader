@@ -9,3 +9,4 @@ public/
 /.directory
 local.properties
 test.out
+.kotlin/errors/
