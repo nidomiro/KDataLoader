@@ -714,4 +714,27 @@ class SimpleDataLoaderImplTest {
         assertThat(loadCalls[0]).hasSize(deferredList.size)
     }
 
+    @Test
+    fun load_immediately_with_cache_does_not_deadlock_when_batch_loader_throws() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl(
+            DataLoaderOptions(batchMode = BatchMode.LoadImmediately),
+            identityBatchLoaderThatFailsCompletely<String>()
+        )
+
+        assertFailure { dataLoader.loadAsync("A").await() }.hasClass(IllegalStateException::class)
+    }
+
+    @Test
+    fun load_immediately_with_cache_can_load_again_after_failure_without_cached_exceptions() = runBlockingWithTimeout {
+        val loadCalls = mutableListOf<List<String>>()
+        val dataLoader = SimpleDataLoaderImpl(
+            DataLoaderOptions(batchMode = BatchMode.LoadImmediately, cacheExceptions = false),
+            identityBatchLoaderThatFailsCompletely<String>(loadCalls)
+        )
+
+        assertFailure { dataLoader.loadAsync("A").await() }.hasClass(IllegalStateException::class)
+        assertFailure { dataLoader.loadAsync("A").await() }.hasClass(IllegalStateException::class)
+        assertThat(loadCalls).containsExactly(listOf("A"), listOf("A"))
+    }
+
 }

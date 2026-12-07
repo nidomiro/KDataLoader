@@ -31,20 +31,25 @@ open class SimpleDataLoaderImpl<K, R>(
 
     @Suppress("DeferredResultUnused")
     private suspend fun internalLoadAsync(key: K): Deferred<R> {
+        var created = false
         val block: suspend (key: K) -> CompletableDeferred<R> = {
             val newDeferred = CompletableDeferred<R>()
             queue.enqueue(key, newDeferred)
-            if (options.batchMode == BatchMode.LoadImmediately) {
-                dispatch()
-            }
+            created = true
             newDeferred
         }
 
-        return if (options.cache != null) {
+        val deferred = if (options.cache != null) {
             options.cache!!.getOrCreate(key, block, { statisticsCollector.incCacheHitCountAsync() })
         } else {
             block(key)
         }
+
+        // Dispatch outside of the cache lock: the batch loader may touch the cache (e.g. clear on failure).
+        if (created && options.batchMode == BatchMode.LoadImmediately) {
+            dispatch()
+        }
+        return deferred
     }
 
     @Suppress("DeferredResultUnused")
