@@ -63,59 +63,63 @@ open class SimpleDataLoaderImpl<K, R>(
     override suspend fun dispatch() {
         statisticsCollector.incDispatchMethodCalledAsync()
 
-        val queueEntries = if (options.cache != null) {
-            queue.getAllItemsAsList().distinctBy { it.key }
+        val allEntries = queue.getAllItemsAsList()
+        val groups = if (options.cache != null) {
+            allEntries
+                .groupBy { it.key }
+                .map { (key, entries) -> PendingLoad(key, entries.map { it.value }) }
         } else {
-            queue.getAllItemsAsList()
+            allEntries.map { PendingLoad(it.key, listOf(it.value)) }
         }
 
-        queueEntries
+        groups
             .batchIfNeeded(options.batchMode)
             .forEach {
-                executeDispatchOnQueueEntries(it)
+                executeDispatchOnPendingLoads(it)
             }
     }
 
-    private fun List<LoaderQueueEntry<K, CompletableDeferred<R>>>.batchIfNeeded(batchMode: BatchMode) =
+    private class PendingLoad<K, R>(val key: K, val deferreds: List<CompletableDeferred<R>>)
+
+    private fun List<PendingLoad<K, R>>.batchIfNeeded(batchMode: BatchMode) =
         if (batchMode is BatchMode.LoadInBatch && batchMode.batchSize != null) {
             this.chunked(batchMode.batchSize)
         } else {
             listOf(this)
         }
 
-    private suspend fun executeDispatchOnQueueEntries(queueEntries: List<LoaderQueueEntry<K, CompletableDeferred<R>>>) {
-        val keys = queueEntries.map { it.key }
+    private suspend fun executeDispatchOnPendingLoads(pendingLoads: List<PendingLoad<K, R>>) {
+        val keys = pendingLoads.map { it.key }
         if (keys.isNotEmpty()) {
-            executeBatchLoader(keys, queueEntries)
+            executeBatchLoader(keys, pendingLoads)
         }
     }
 
     @Suppress("DeferredResultUnused")
     private suspend fun executeBatchLoader(
         keys: List<K>,
-        queueEntries: List<LoaderQueueEntry<K, CompletableDeferred<R>>>
+        pendingLoads: List<PendingLoad<K, R>>
     ) {
         statisticsCollector.incBatchCallsExecutedAsync()
         try {
             batchLoader(keys).forEachIndexed { i, result ->
-                val queueEntry = queueEntries[i]
-                handleSingleBatchLoaderResult(result, queueEntry)
+                handleSingleBatchLoaderResult(result, pendingLoads[i])
             }
         } catch (e: Throwable) {
-            handleCompleteBatchLoaderFailure(queueEntries, e)
+            handleCompleteBatchLoaderFailure(pendingLoads, e)
         }
     }
 
     private suspend fun handleSingleBatchLoaderResult(
         result: ExecutionResult<R>,
-        queueEntry: LoaderQueueEntry<K, CompletableDeferred<R>>
+        pendingLoad: PendingLoad<K, R>
     ) {
         when (result) {
-            is ExecutionResult.Success -> queueEntry.value.complete(result.value)
+            is ExecutionResult.Success -> pendingLoad.deferreds.forEach { it.complete(result.value) }
             is ExecutionResult.Failure -> {
-                queueEntry.value.completeExceptionally(result.throwable)
+                pendingLoad.deferreds.forEach { it.completeExceptionally(result.throwable) }
                 if (!options.cacheExceptions) {
-                    clear(queueEntry.key)
+                    clear(pendingLoad.key)
                 }
             }
 
@@ -123,12 +127,12 @@ open class SimpleDataLoaderImpl<K, R>(
     }
 
     private suspend fun handleCompleteBatchLoaderFailure(
-        queueEntries: List<LoaderQueueEntry<K, CompletableDeferred<R>>>,
+        pendingLoads: List<PendingLoad<K, R>>,
         e: Throwable
     ) {
-        queueEntries.forEach {
-            clear(it.key)
-            it.value.completeExceptionally(e)
+        pendingLoads.forEach { load ->
+            clear(load.key)
+            load.deferreds.forEach { it.completeExceptionally(e) }
         }
     }
 
