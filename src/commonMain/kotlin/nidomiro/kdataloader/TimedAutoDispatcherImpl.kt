@@ -3,18 +3,28 @@ package nidomiro.kdataloader
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.*
 import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
-class TimedAutoDispatcherImpl<K, R>(
+class TimedAutoDispatcherImpl<K, R> internal constructor(
     options: TimedAutoDispatcherDataLoaderOptions<K, R>,
     batchLoader: BatchLoader<K, R>,
-    parent: Job? = null,
+    parent: Job?,
+    // Runs the wait-and-dispatch coroutines; tests pass a TestDispatcher to use virtual time
+    dispatcher: CoroutineContext,
 ) : SimpleDataLoaderImpl<K, R>(options, SimpleStatisticsCollector(), batchLoader), CoroutineScope {
+
+    constructor(
+        options: TimedAutoDispatcherDataLoaderOptions<K, R>,
+        batchLoader: BatchLoader<K, R>,
+        parent: Job? = null,
+    ) : this(options, batchLoader, parent, EmptyCoroutineContext)
 
     private val autoChannel = Channel<Unit>()
     override val coroutineContext = Job(parent)
 
     init {
-        launch {
+        CoroutineScope(coroutineContext + dispatcher).launch {
             var job: Job? = null
             for (msg in autoChannel) {
                 job?.cancel()
