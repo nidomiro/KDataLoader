@@ -174,6 +174,7 @@ open class SimpleDataLoaderImpl<K, R>(
     @Suppress("DeferredResultUnused")
     override suspend fun prime(key: K, value: Throwable) {
         statisticsCollector.incPrimeMethodCalledAsync()
+        if (!options.cacheExceptions) return
         options.cache?.getOrCreate(key) {
             CompletableDeferred<R>().apply {
                 completeExceptionally(value)
