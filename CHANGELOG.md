@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0](https://github.com/nidomiro/KDataLoader/compare/v0.6.0-alpha.2...v0.6.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **batch:** validate LoadInBatch batchSize ([#44](https://github.com/nidomiro/KDataLoader/issues/44)) ([c026442](https://github.com/nidomiro/KDataLoader/commit/c0264429d6f8dc86f8f0c92ca968087938ab1b82)), refs [#35](https://github.com/nidomiro/KDataLoader/issues/35)
+* **ci:** finalize pre-release when running release with default inputs ([#48](https://github.com/nidomiro/KDataLoader/issues/48)) ([6d68ea6](https://github.com/nidomiro/KDataLoader/commit/6d68ea64af9a6c508a43a3152f44b9809a775fd1))
+* **core:** avoid deadlock with LoadImmediately and cache on load failure ([#37](https://github.com/nidomiro/KDataLoader/issues/37)) ([85f2b9c](https://github.com/nidomiro/KDataLoader/commit/85f2b9c90518ec4a5cac87e14365d8280f4ecaf4)), refs [#28](https://github.com/nidomiro/KDataLoader/issues/28)
+* **core:** complete all deferreds of a key when dispatching with cache ([#36](https://github.com/nidomiro/KDataLoader/issues/36)) ([2cec552](https://github.com/nidomiro/KDataLoader/commit/2cec5528ddc6620d1ef4a51ce6ae233f4ebd875b)), refs [#27](https://github.com/nidomiro/KDataLoader/issues/27)
+* **core:** ignore prime(key, Throwable) when cacheExceptions is false ([#42](https://github.com/nidomiro/KDataLoader/issues/42)) ([19b0b67](https://github.com/nidomiro/KDataLoader/commit/19b0b67e221a78c5e08926ea012b3b5ec9b9ebea)), refs [#33](https://github.com/nidomiro/KDataLoader/issues/33)
+* **core:** validate batch loader result count against key count ([#38](https://github.com/nidomiro/KDataLoader/issues/38)) ([8ddc7f9](https://github.com/nidomiro/KDataLoader/commit/8ddc7f938cce24afc5e3eb837e81c1b899a1f0fb))
+* **dataloader:** compare-and-remove failed entries from cache ([#34](https://github.com/nidomiro/KDataLoader/issues/34)) ([#43](https://github.com/nidomiro/KDataLoader/issues/43)) ([59074a9](https://github.com/nidomiro/KDataLoader/commit/59074a98d4fccd6ac08f07b8716871050f05b4df))
+* **dataloader:** propagate CancellationException from dispatch() ([#39](https://github.com/nidomiro/KDataLoader/issues/39)) ([4ab3404](https://github.com/nidomiro/KDataLoader/commit/4ab3404f6c918865bb58e179c1a3edfc5a7c3a9a)), refs [#30](https://github.com/nidomiro/KDataLoader/issues/30)
+* isolate dataloader scope failures with SupervisorJob ([#26](https://github.com/nidomiro/KDataLoader/issues/26)) ([42f68f0](https://github.com/nidomiro/KDataLoader/commit/42f68f02d913a2566cd42830be49c3ef7e654140))
+* **timed-dispatcher:** do not cancel an in-flight batch on new loads ([#40](https://github.com/nidomiro/KDataLoader/issues/40)) ([928c634](https://github.com/nidomiro/KDataLoader/commit/928c6346cd75e7e65bd736a678b6c379ba45b030)), refs [#31](https://github.com/nidomiro/KDataLoader/issues/31)
+* **timed-dispatcher:** handle cancellation and failures without hanging or throwing ([#41](https://github.com/nidomiro/KDataLoader/issues/41)) ([3c17f76](https://github.com/nidomiro/KDataLoader/commit/3c17f7606bec8bf2d7cc1766ce276573d32bb490)), refs [#32](https://github.com/nidomiro/KDataLoader/issues/32)
+
 ## [0.6.0-alpha.2](https://github.com/nidomiro/KDataLoader/compare/v0.6.0-alpha.1...v0.6.0-alpha.2) (2026-12-07)
 
 
