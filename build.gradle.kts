@@ -40,10 +40,10 @@ kotlin {
 
     val nativeTargets = arrayOf(
         "linuxX64",
-        "macosX64", "macosArm64",
+        "macosArm64",
         "iosArm64", "iosX64", "iosSimulatorArm64",
-        "tvosArm64", "tvosX64", "tvosSimulatorArm64",
-        "watchosArm32", "watchosArm64", "watchosX64", "watchosSimulatorArm64",
+        "tvosArm64", "tvosSimulatorArm64",
+        "watchosArm64", "watchosSimulatorArm64",
 
         // Not supported by assertk
         // "mingwX64",
@@ -55,17 +55,13 @@ kotlin {
     for (target in nativeTargets) {
         when (target) {
             "linuxX64" -> linuxX64()
-            "macosX64" -> macosX64()
             "macosArm64" -> macosArm64()
             "iosArm64" -> iosArm64()
             "iosX64" -> iosX64()
             "iosSimulatorArm64" -> iosSimulatorArm64()
             "tvosArm64" -> tvosArm64()
-            "tvosX64" -> tvosX64()
             "tvosSimulatorArm64" -> tvosSimulatorArm64()
-            "watchosArm32" -> watchosArm32()
             "watchosArm64" -> watchosArm64()
-            "watchosX64" -> watchosX64()
             "watchosSimulatorArm64" -> watchosSimulatorArm64()
         }
     }
