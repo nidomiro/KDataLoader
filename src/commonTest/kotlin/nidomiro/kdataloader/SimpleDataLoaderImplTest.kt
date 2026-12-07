@@ -230,6 +230,23 @@ class SimpleDataLoaderImplTest {
     }
 
     @Test
+    fun load_after_clear_while_first_load_is_pending_completes() = runBlockingWithTimeout {
+        val loadCalls = mutableListOf<List<String>>()
+        val dataLoader = SimpleDataLoaderImpl(
+            identityBatchLoader(loadCalls)
+        )
+
+        val first = dataLoader.loadAsync("A")
+        dataLoader.clear("A")
+        val second = dataLoader.loadAsync("A")
+        dataLoader.dispatch()
+
+        assertThat(first.await()).isEqualTo("A")
+        assertThat(second.await()).isEqualTo("A")
+        assertThat(loadCalls).containsExactly(listOf("A"))
+    }
+
+    @Test
     fun clear_all_causes_complete_refetch() = runBlockingWithTimeout {
         val loadCalls = mutableListOf<List<String>>()
         val dataLoader = SimpleDataLoaderImpl(
