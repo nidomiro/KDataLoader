@@ -1,16 +1,11 @@
 name: Test lib and docs
 
 on:
+  # push only on main: branches with an open PR are covered by pull_request, so each commit runs once
   push:
     branches:
-      - "**"
-    tags-ignore:
-      - "v*"
+      - main
   pull_request:
-    branches:
-      - "**"
-    tags-ignore:
-      - "v*"
 jobs:
   test-application:
     name: Test the Application
