@@ -20,6 +20,12 @@ interface Cache<K, V> {
 
     suspend fun clear(key: K): CompletableDeferred<V>?
 
+    /**
+     * Removes the entry for [key] only if it is still the exact [value] instance (compare-and-remove).
+     * @return true if the entry was removed
+     */
+    suspend fun remove(key: K, value: CompletableDeferred<V>): Boolean
+
     suspend fun clear()
 }
 
