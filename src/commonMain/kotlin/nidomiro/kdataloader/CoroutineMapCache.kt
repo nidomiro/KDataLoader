@@ -1,51 +1,39 @@
 package nidomiro.kdataloader
 
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-class CoroutineMapCache<K, V>(
-    private val cacheMap: MutableMap<K, CompletableDeferred<V>> = mutableMapOf()
-) : Cache<K, V> {
+/**
+ * [Cache] backed by a map that is only accessed under a [Mutex].
+ */
+class CoroutineMapCache<K, V> : Cache<K, V> {
     private val mutex = Mutex()
-
-
-    override suspend fun store(key: K, value: CompletableDeferred<V>): CompletableDeferred<V> {
-        mutex.withLock {
-            cacheMap[key] = value
-        }
-        return value
-    }
-
-    override suspend fun get(key: K): CompletableDeferred<V>? =
-        mutex.withLock {
-            cacheMap[key]
-        }
+    private val cacheMap = mutableMapOf<K, Deferred<V>>()
 
     override suspend fun getOrCreate(
         key: K,
-        generator: suspend (key: K) -> CompletableDeferred<V>,
+        generator: suspend (key: K) -> Deferred<V>,
         callOnCacheHit: suspend () -> Unit
-    ): CompletableDeferred<V> =
+    ): Deferred<V> =
         mutex.withLock {
             val currentVal = cacheMap[key]
             if (currentVal == null) {
                 val generated = generator(key)
                 cacheMap[key] = generated
-                return@withLock generated
+                generated
             } else {
                 callOnCacheHit()
-                return@withLock currentVal
+                currentVal
             }
         }
 
-
-    override suspend fun clear(key: K): CompletableDeferred<V>? =
+    override suspend fun clear(key: K): Deferred<V>? =
         mutex.withLock {
             cacheMap.remove(key)
         }
 
-    override suspend fun remove(key: K, value: CompletableDeferred<V>): Boolean =
+    override suspend fun remove(key: K, value: Deferred<V>): Boolean =
         mutex.withLock {
             if (cacheMap[key] === value) {
                 cacheMap.remove(key)
@@ -59,6 +47,4 @@ class CoroutineMapCache<K, V>(
         mutex.withLock {
             cacheMap.clear()
         }
-
-
 }

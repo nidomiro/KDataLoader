@@ -17,19 +17,19 @@ open class SimpleDataLoaderImpl<K, R>(
 
     constructor(batchLoader: BatchLoader<K, R>) : this(DataLoaderOptions(), batchLoader)
 
-    private val dataLoaderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
     private val queue: LoaderQueue<K, R> = DefaultLoaderQueueImpl()
 
-    @Suppress("DeferredResultUnused")
     override suspend fun loadAsync(key: K): Deferred<R> {
-        statisticsCollector.incLoadAsyncMethodCalledAsync()
-        statisticsCollector.incObjectsRequestedAsync()
+        statisticsCollector.incLoadAsyncMethodCalled()
+        statisticsCollector.incObjectsRequested()
 
-        return internalLoadAsync(key)
+        val load = internalLoadAsync(key)
+        return if (options.cache != null) load.toCallerDeferred() else load
     }
 
-    @Suppress("DeferredResultUnused")
+    /**
+     * Returns the load of [key]; with the cache enabled it is shared by every caller of [key].
+     */
     private suspend fun internalLoadAsync(key: K): Deferred<R> {
         var created = false
         val block: suspend (key: K) -> CompletableDeferred<R> = {
@@ -40,7 +40,7 @@ open class SimpleDataLoaderImpl<K, R>(
         }
 
         val deferred = if (options.cache != null) {
-            options.cache!!.getOrCreate(key, block, { statisticsCollector.incCacheHitCountAsync() })
+            options.cache!!.getOrCreate(key, block, { statisticsCollector.incCacheHitCount() })
         } else {
             block(key)
         }
@@ -52,21 +52,15 @@ open class SimpleDataLoaderImpl<K, R>(
         return deferred
     }
 
-    @Suppress("DeferredResultUnused")
     override suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>> {
-        statisticsCollector.incLoadManyAsyncMethodCalledAsync()
-        statisticsCollector.incObjectsRequestedAsync(keys.size.toLong())
+        statisticsCollector.incLoadManyAsyncMethodCalled()
+        statisticsCollector.incObjectsRequested(keys.size.toLong())
 
-        val deferreds = keys.map { internalLoadAsync(it) }
-
-        return dataLoaderScope.async(Dispatchers.Default) {
-            return@async deferreds.map { it.await() }
-        }
+        return keys.map { internalLoadAsync(it) }.combine()
     }
 
-    @Suppress("DeferredResultUnused")
     override suspend fun dispatch() {
-        statisticsCollector.incDispatchMethodCalledAsync()
+        statisticsCollector.incDispatchMethodCalled()
 
         val allEntries = queue.getAllItemsAsList()
         val groups = if (options.cache != null) {
@@ -100,12 +94,11 @@ open class SimpleDataLoaderImpl<K, R>(
         }
     }
 
-    @Suppress("DeferredResultUnused")
     private suspend fun executeBatchLoader(
         keys: List<K>,
         pendingLoads: List<PendingLoad<K, R>>
     ) {
-        statisticsCollector.incBatchCallsExecutedAsync()
+        statisticsCollector.incBatchCallsExecuted()
         try {
             val results = batchLoader(keys)
             check(results.size == keys.size) {
@@ -159,29 +152,25 @@ open class SimpleDataLoaderImpl<K, R>(
         pendingLoad.deferreds.forEach { cache.remove(pendingLoad.key, it) }
     }
 
-    @Suppress("DeferredResultUnused")
     override suspend fun clear(key: K) {
-        statisticsCollector.incClearMethodCalledAsync()
+        statisticsCollector.incClearMethodCalled()
         options.cache?.clear(key)
     }
 
-    @Suppress("DeferredResultUnused")
     override suspend fun clearAll() {
-        statisticsCollector.incClearAllMethodCalledAsync()
+        statisticsCollector.incClearAllMethodCalled()
         options.cache?.clear()
     }
 
-    @Suppress("DeferredResultUnused")
     override suspend fun prime(key: K, value: R) {
-        statisticsCollector.incPrimeMethodCalledAsync()
+        statisticsCollector.incPrimeMethodCalled()
         options.cache?.getOrCreate(key) {
             CompletableDeferred(value)
         }
     }
 
-    @Suppress("DeferredResultUnused")
     override suspend fun prime(key: K, value: Throwable) {
-        statisticsCollector.incPrimeMethodCalledAsync()
+        statisticsCollector.incPrimeMethodCalled()
         if (!options.cacheExceptions) return
         options.cache?.getOrCreate(key) {
             CompletableDeferred<R>().apply {
@@ -192,4 +181,45 @@ open class SimpleDataLoaderImpl<K, R>(
 
     override suspend fun createStatisticsSnapshot() = statisticsCollector.createStatisticsSnapshot()
 
+}
+
+/**
+ * Returns a [Deferred] that completes like this shared load, so a caller cancelling it does not cancel the load for
+ * the other callers. A completed load cannot be cancelled anymore and is returned as is.
+ */
+@OptIn(ExperimentalCoroutinesApi::class) // getCompleted
+private fun <T> Deferred<T>.toCallerDeferred(): Deferred<T> {
+    if (isCompleted) return this
+    val callerDeferred = CompletableDeferred<T>()
+    invokeOnCompletion { cause ->
+        if (cause == null) callerDeferred.complete(getCompleted()) else callerDeferred.completeExceptionally(cause)
+    }
+    return callerDeferred
+}
+
+/**
+ * Combines the loads into one [Deferred] with their values in the same order, without a coroutine.
+ * Like awaiting them one after another, it fails with the failure of the first failed load in that order.
+ * Each load is checked once: a completion handler is only registered on the first load that is not completed yet.
+ */
+@OptIn(ExperimentalCoroutinesApi::class) // getCompleted
+private fun <T> List<Deferred<T>>.combine(): Deferred<List<T>> {
+    val combined = CompletableDeferred<List<T>>()
+
+    fun awaitFrom(start: Int) {
+        for (i in start until size) {
+            val load = this[i]
+            // isCancelled is also true for a load that failed; the handler then runs immediately with its cause
+            if (!load.isCompleted || load.isCancelled) {
+                load.invokeOnCompletion { cause ->
+                    if (cause == null) awaitFrom(i + 1) else combined.completeExceptionally(cause)
+                }
+                return
+            }
+        }
+        combined.complete(map { it.getCompleted() })
+    }
+
+    awaitFrom(0)
+    return combined
 }
