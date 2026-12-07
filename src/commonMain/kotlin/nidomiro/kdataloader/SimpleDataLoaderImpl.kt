@@ -162,7 +162,6 @@ open class SimpleDataLoaderImpl<K, R>(
     @Suppress("DeferredResultUnused")
     override suspend fun clear(key: K) {
         statisticsCollector.incClearMethodCalledAsync()
-
         options.cache?.clear(key)
     }
 
