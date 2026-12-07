@@ -17,7 +17,7 @@ open class SimpleDataLoaderImpl<K, R>(
 
     constructor(batchLoader: BatchLoader<K, R>) : this(DataLoaderOptions(), batchLoader)
 
-    private val dataLoaderScope = CoroutineScope(Dispatchers.Default)
+    private val dataLoaderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val queue: LoaderQueue<K, R> = DefaultLoaderQueueImpl()
 

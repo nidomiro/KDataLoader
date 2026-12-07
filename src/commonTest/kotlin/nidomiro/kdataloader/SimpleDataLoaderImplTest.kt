@@ -737,4 +737,17 @@ class SimpleDataLoaderImplTest {
         assertThat(loadCalls).containsExactly(listOf("A"), listOf("A"))
     }
 
+    @Test
+    fun loadMany_works_after_a_failed_loadMany() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl(identityBatchLoaderThatThrowsOnOddNumber())
+
+        val failing = dataLoader.loadManyAsync(1)
+        dataLoader.dispatch()
+        assertFailure { failing.await() }.hasClass(IllegalStateException::class)
+
+        val succeeding = dataLoader.loadManyAsync(2)
+        dataLoader.dispatch()
+        assertThat(succeeding.await()).isEqualTo(listOf(2))
+    }
+
 }
