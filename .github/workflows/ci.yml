@@ -17,15 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Set up JDK
-        uses: actions/setup-java@v5
-        with:
-          distribution: 'temurin'
-          java-version: '25'
+      - name: Set up tools (mise)
+        uses: jdx/mise-action@v5
       - name: Clean
         run: ./gradlew clean
       - name: Test
         run: ./gradlew check
       - name: Build
         run: ./gradlew assemble
-

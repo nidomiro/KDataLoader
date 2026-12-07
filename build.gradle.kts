@@ -1,13 +1,10 @@
-import java.util.*
-
 plugins {
-    `maven-publish`
-    signing
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.maven.publish)
 }
 
 group = "de.nidomiro"
-version = "0.5.2"
+version = "0.5.2" // x-release-please-version
 
 repositories {
     mavenCentral()
@@ -114,98 +111,39 @@ kotlin {
 }
 
 
-// Stub secrets to let the project sync and build without the publication values set up
-ext["signing.keyId"] = null
-ext["signing.password"] = null
-ext["signing.secretKeyRingFile"] = null
-ext["ossrhUsername"] = null
-ext["ossrhPassword"] = null
-
-// Grabbing secrets from local.properties file or from environment variables, which could be used on CI
-val secretPropsFile = project.rootProject.file("local.properties")
-if (secretPropsFile.exists()) {
-    secretPropsFile.reader().use {
-        Properties().apply {
-            load(it)
-        }
-    }.onEach { (name, value) ->
-        ext[name.toString()] = value
+mavenPublishing {
+    // Credentials (mavenCentralUsername/-Password) and signing key (signingInMemoryKey*) are read from Gradle properties,
+    // e.g. ~/.gradle/gradle.properties or ORG_GRADLE_PROJECT_* environment variables
+    publishToMavenCentral()
+    // Without a key (local builds, publishToMavenLocal) nothing is signed; Central rejects unsigned uploads
+    if (providers.gradleProperty("signingInMemoryKey").isPresent) {
+        signAllPublications()
     }
-} else {
-    ext["signing.keyId"] = System.getenv("SIGNING_KEY_ID")
-    ext["signing.gnupg.keyName"] = System.getenv("SIGNING_KEY_ID")
-    ext["signing.password"] = System.getenv("SIGNING_PASSWORD")
-    ext["signing.gnupg.passphrase"] = System.getenv("SIGNING_PASSWORD")
-    ext["signing.secretKeyRingFile"] = System.getenv("SIGNING_SECRET_KEY_RING_FILE")
-    ext["ossrhUsername"] = System.getenv("OSSRH_USERNAME")
-    ext["ossrhPassword"] = System.getenv("OSSRH_PASSWORD")
-}
 
-val javadocJar = tasks.register<Jar>("javadocJar") {
-    archiveClassifier.set("javadoc")
-}
+    pom {
+        name.set("KDataLoader")
+        description.set("A Kotlin implementation of dataloader")
+        url.set(Constants.ProjectInfo.websiteUrl)
 
-fun getExtraString(name: String) = ext[name]?.toString()
-
-publishing {
-    repositories {
-        maven {
-            name = "sonatype"
-            setUrl("https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/")
-            credentials {
-                username = getExtraString("ossrhUsername")
-                password = getExtraString("ossrhPassword")
+        licenses {
+            license {
+                name.set(Constants.ProjectInfo.License.name)
+                url.set(Constants.ProjectInfo.License.url)
+                distribution.set(Constants.ProjectInfo.License.distribution)
             }
         }
-    }
-    publications.withType<MavenPublication> {
-
-        // Stub javadoc.jar artifact
-        artifact(javadocJar.get())
-
-        // Provide artifacts information requited by Maven Central
-        pom {
-            name.set("KDataLoader")
-            description.set("A Kotlin implementation of dataloader")
-            url.set(Constants.ProjectInfo.websiteUrl)
-
-            licenses {
-                license {
-                    name.set(Constants.ProjectInfo.License.name)
-                    url.set(Constants.ProjectInfo.License.url)
-                    distribution.set(Constants.ProjectInfo.License.distribution)
+        developers {
+            for (dev in Constants.ProjectInfo.developer) {
+                developer {
+                    id.set(dev.id)
+                    name.set(dev.name)
+                    email.set(dev.email)
                 }
             }
-            developers {
-                for (dev in Constants.ProjectInfo.developer) {
-                    developer {
-                        id.set(dev.id)
-                        name.set(dev.name)
-                        email.set(dev.email)
-                    }
-                }
-            }
-            scm {
-                url.set(Constants.ProjectInfo.vcsUrl)
-                connection.set(Constants.ProjectInfo.vcsConnection)
-            }
-
+        }
+        scm {
+            url.set(Constants.ProjectInfo.vcsUrl)
+            connection.set(Constants.ProjectInfo.vcsConnection)
         }
     }
-
-    // create task to publish all apple (macos, ios, tvos, watchos) artifacts
-    tasks.register("publishApple") {
-        publications.all {
-            if (name.contains(Regex("macos|ios|tvos|watchos"))) {
-                dependsOn("publish${name.replaceFirstChar { it.titlecase(Locale.ROOT) }}PublicationToSonatypeRepository")
-            }
-        }
-    }
-}
-
-signing {
-    if(System.getenv("USE_GPG")?.toBoolean() == true) {
-        useGpgCmd()
-    }
-    sign(publishing.publications)
 }
