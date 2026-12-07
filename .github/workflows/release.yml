@@ -109,13 +109,16 @@ jobs:
       # so the version is computed here and forced with --release-as.
       - name: Compute release version
         id: version
-        if: ${{ inputs.bump != 'auto' || inputs.prerelease != 'none' }}
+        # no `if`: on a pre-release manifest release-please alone would keep the suffix (0.6.0-alpha.2 -> 0.6.1-alpha.2)
         env:
           BUMP: ${{ inputs.bump }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
           current=$(jq -r '."."' .release-please-manifest.json)   # e.g. 0.5.2 or 0.6.0-alpha.1
           core="${current%%-*}"
+          if [ "$BUMP" = auto ] && [ "$PRERELEASE" = none ] && [ "$current" = "$core" ]; then
+            exit 0   # stable -> stable, fully automatic: release-please derives the version itself
+          fi
           if [ "$BUMP" = auto ] && [ "$current" != "$core" ]; then
             base="$core"   # continue or finalize the current pre-release, e.g. 0.6.0-alpha.1 -> 0.6.0-alpha.2 / 0.6.0
           elif [ "$BUMP" = auto ]; then
