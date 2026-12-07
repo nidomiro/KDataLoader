@@ -6,6 +6,9 @@ package nidomiro.kdataloader
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlin.test.Test
@@ -227,6 +230,23 @@ class SimpleDataLoaderImplTest {
         assertThat(deferredB1.await()).isEqualTo("B")
         assertThat(loadCalls).containsExactly(listOf("A", "B"), listOf("A"))
 
+    }
+
+    @Test
+    fun load_after_clear_while_first_load_is_pending_completes() = runBlockingWithTimeout {
+        val loadCalls = mutableListOf<List<String>>()
+        val dataLoader = SimpleDataLoaderImpl(
+            identityBatchLoader(loadCalls)
+        )
+
+        val first = dataLoader.loadAsync("A")
+        dataLoader.clear("A")
+        val second = dataLoader.loadAsync("A")
+        dataLoader.dispatch()
+
+        assertThat(first.await()).isEqualTo("A")
+        assertThat(second.await()).isEqualTo("A")
+        assertThat(loadCalls).containsExactly(listOf("A"))
     }
 
     @Test
@@ -713,5 +733,100 @@ class SimpleDataLoaderImplTest {
         assertThat(loadCalls).hasSize(1)
         assertThat(loadCalls[0]).hasSize(deferredList.size)
     }
+
+    @Test
+    fun dispatch_propagates_cancellation_of_the_calling_coroutine() = runBlockingWithTimeout {
+        val batchLoaderStarted = CompletableDeferred<Unit>()
+        val dataLoader = SimpleDataLoaderImpl<Int, Int> { ids ->
+            batchLoaderStarted.complete(Unit)
+            delay(10_000)
+            ids.map { ExecutionResult.Success(it) }
+        }
+
+        val deferred = dataLoader.loadAsync(1)
+        var dispatchReturnedNormally = false
+        val dispatchJob = launch {
+            dataLoader.dispatch()
+            dispatchReturnedNormally = true
+        }
+        batchLoaderStarted.await()
+        dispatchJob.cancel()
+        dispatchJob.join()
+
+        assertThat(dispatchReturnedNormally).isFalse()
+        assertThat(deferred.isCancelled).isTrue()
+    }
+
+    @Test
+    fun load_immediately_with_cache_does_not_deadlock_when_batch_loader_throws() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl(
+            DataLoaderOptions(batchMode = BatchMode.LoadImmediately),
+            identityBatchLoaderThatFailsCompletely<String>()
+        )
+
+        assertFailure { dataLoader.loadAsync("A").await() }.hasClass(IllegalStateException::class)
+    }
+
+    @Test
+    fun load_immediately_with_cache_can_load_again_after_failure_without_cached_exceptions() = runBlockingWithTimeout {
+        val loadCalls = mutableListOf<List<String>>()
+        val dataLoader = SimpleDataLoaderImpl(
+            DataLoaderOptions(batchMode = BatchMode.LoadImmediately, cacheExceptions = false),
+            identityBatchLoaderThatFailsCompletely<String>(loadCalls)
+        )
+
+        assertFailure { dataLoader.loadAsync("A").await() }.hasClass(IllegalStateException::class)
+        assertFailure { dataLoader.loadAsync("A").await() }.hasClass(IllegalStateException::class)
+        assertThat(loadCalls).containsExactly(listOf("A"), listOf("A"))
+    }
+
+    @Test
+    fun loadMany_works_after_a_failed_loadMany() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl(identityBatchLoaderThatThrowsOnOddNumber())
+
+        val failing = dataLoader.loadManyAsync(1)
+        dataLoader.dispatch()
+        assertFailure { failing.await() }.hasClass(IllegalStateException::class)
+
+        val succeeding = dataLoader.loadManyAsync(2)
+        dataLoader.dispatch()
+        assertThat(succeeding.await()).isEqualTo(listOf(2))
+    }
+
+    @Test
+    fun fails_all_loads_when_batch_loader_returns_fewer_results_than_keys() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl<String, String> { ids ->
+            ids.dropLast(1).map { ExecutionResult.Success(it) }
+        }
+
+        val a = dataLoader.loadAsync("A")
+        val b = dataLoader.loadAsync("B")
+        dataLoader.dispatch()
+
+        assertFailure { a.await() }.hasClass(IllegalStateException::class)
+        assertFailure { b.await() }.hasClass(IllegalStateException::class)
+    }
+
+    @Test
+    fun fails_all_loads_and_keeps_cache_consistent_when_batch_loader_returns_more_results_than_keys() =
+        runBlockingWithTimeout {
+            var calls = 0
+            val dataLoader = SimpleDataLoaderImpl<String, String> { ids ->
+                calls++
+                if (calls == 1) (ids + "extra").map { ExecutionResult.Success(it) }
+                else ids.map { ExecutionResult.Success(it) }
+            }
+
+            val a = dataLoader.loadAsync("A")
+            val b = dataLoader.loadAsync("B")
+            dataLoader.dispatch()
+
+            assertFailure { a.await() }.hasClass(IllegalStateException::class)
+            assertFailure { b.await() }.hasClass(IllegalStateException::class)
+
+            val retry = dataLoader.loadAsync("A")
+            dataLoader.dispatch()
+            assertThat(retry.await()).isEqualTo("A")
+        }
 
 }
