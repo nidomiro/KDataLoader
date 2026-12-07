@@ -131,10 +131,10 @@ open class SimpleDataLoaderImpl<K, R>(
         when (result) {
             is ExecutionResult.Success -> pendingLoad.deferreds.forEach { it.complete(result.value) }
             is ExecutionResult.Failure -> {
-                pendingLoad.deferreds.forEach { it.completeExceptionally(result.throwable) }
                 if (!options.cacheExceptions) {
-                    clear(pendingLoad.key)
+                    removeFromCache(pendingLoad)
                 }
+                pendingLoad.deferreds.forEach { it.completeExceptionally(result.throwable) }
             }
 
         }
@@ -145,9 +145,18 @@ open class SimpleDataLoaderImpl<K, R>(
         e: Throwable
     ) {
         pendingLoads.forEach { load ->
-            clear(load.key)
+            removeFromCache(load)
             load.deferreds.forEach { it.completeExceptionally(e) }
         }
+    }
+
+    /**
+     * Removes the failed entries from the cache before they are completed, so no new load can receive them.
+     * Only removes the entries that are still the failed deferreds: a newer entry (e.g. a prime) stays.
+     */
+    private suspend fun removeFromCache(pendingLoad: PendingLoad<K, R>) {
+        val cache = options.cache ?: return
+        pendingLoad.deferreds.forEach { cache.remove(pendingLoad.key, it) }
     }
 
     @Suppress("DeferredResultUnused")

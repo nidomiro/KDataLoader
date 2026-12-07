@@ -45,6 +45,16 @@ class CoroutineMapCache<K, V>(
             cacheMap.remove(key)
         }
 
+    override suspend fun remove(key: K, value: CompletableDeferred<V>): Boolean =
+        mutex.withLock {
+            if (cacheMap[key] === value) {
+                cacheMap.remove(key)
+                true
+            } else {
+                false
+            }
+        }
+
     override suspend fun clear() =
         mutex.withLock {
             cacheMap.clear()

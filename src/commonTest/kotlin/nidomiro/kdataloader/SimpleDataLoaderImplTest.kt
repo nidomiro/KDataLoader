@@ -829,4 +829,69 @@ class SimpleDataLoaderImplTest {
             assertThat(retry.await()).isEqualTo("A")
         }
 
+    @Test
+    fun failure_of_single_result_does_not_remove_entry_primed_while_batch_was_running() = runBlockingWithTimeout {
+        val batchStarted = CompletableDeferred<Unit>()
+        val releaseBatch = CompletableDeferred<Unit>()
+        val dataLoader = SimpleDataLoaderImpl<String, String>(
+            DataLoaderOptions(cacheExceptions = false)
+        ) { ids ->
+            batchStarted.complete(Unit)
+            releaseBatch.await()
+            ids.map { ExecutionResult.Failure(IllegalStateException("Test")) }
+        }
+
+        val failing = dataLoader.loadAsync("A")
+        val dispatchJob = launch { dataLoader.dispatch() }
+        batchStarted.await()
+
+        dataLoader.clear("A")
+        dataLoader.prime("A", "primed")
+        releaseBatch.complete(Unit)
+        dispatchJob.join()
+
+        assertFailure { failing.await() }.hasClass(IllegalStateException::class)
+        val reloaded = dataLoader.loadAsync("A")
+        dataLoader.dispatch()
+        assertThat(reloaded.await()).isEqualTo("primed")
+    }
+
+    @Test
+    fun complete_batch_failure_does_not_remove_entry_primed_while_batch_was_running() = runBlockingWithTimeout {
+        val batchStarted = CompletableDeferred<Unit>()
+        val releaseBatch = CompletableDeferred<Unit>()
+        val dataLoader = SimpleDataLoaderImpl<String, String> { _ ->
+            batchStarted.complete(Unit)
+            releaseBatch.await()
+            throw IllegalStateException("Test")
+        }
+
+        val failing = dataLoader.loadAsync("A")
+        val dispatchJob = launch { dataLoader.dispatch() }
+        batchStarted.await()
+
+        dataLoader.clear("A")
+        dataLoader.prime("A", "primed")
+        releaseBatch.complete(Unit)
+        dispatchJob.join()
+
+        assertFailure { failing.await() }.hasClass(IllegalStateException::class)
+        val reloaded = dataLoader.loadAsync("A")
+        dataLoader.dispatch()
+        assertThat(reloaded.await()).isEqualTo("primed")
+    }
+
+    @Test
+    fun failure_handling_does_not_count_as_clear_call() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl<String, String>(
+            DataLoaderOptions(cacheExceptions = false)
+        ) { ids -> ids.map { ExecutionResult.Failure(IllegalStateException("Test")) } }
+
+        val failing = dataLoader.loadAsync("A")
+        dataLoader.dispatch()
+
+        assertFailure { failing.await() }.hasClass(IllegalStateException::class)
+        assertThat(dataLoader.createStatisticsSnapshot().clearMethodCalled).isEqualTo(0L)
+    }
+
 }
