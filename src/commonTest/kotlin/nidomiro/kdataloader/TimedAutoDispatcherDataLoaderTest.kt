@@ -78,4 +78,24 @@ class TimedAutoDispatcherDataLoaderTest {
         assertThat(res.await()).isEqualTo(25)
     }
 
+    @Test
+    fun a_load_during_a_running_batch_does_not_cancel_that_batch() = runTest {
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(waitInterval = 10),
+            { ids: List<Int> ->
+                delay(200)
+                ids.map { ExecutionResult.Success(it) }
+            },
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+
+        val first = dataLoader.loadAsync(1)
+        delay(50) // the batch containing key 1 is running now
+        val second = dataLoader.loadAsync(2)
+
+        assertThat(listOf(first.await(), second.await())).isEqualTo(listOf(1, 2))
+        dataLoader.cancel()
+    }
+
 }
