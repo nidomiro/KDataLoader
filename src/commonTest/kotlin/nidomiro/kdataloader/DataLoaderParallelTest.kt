@@ -3,7 +3,7 @@ package nidomiro.kdataloader
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlin.test.Test
 
@@ -24,13 +24,13 @@ class DataLoaderParallelTest {
             dataLoader.loadAsync(it)
         }
 
-        val job1 = GlobalScope.launch {
+        val job1 = launch(Dispatchers.Default) {
             log("Job1 Start")
             dataLoader.dispatch()
             dataLoader.dispatch()
             log("Job1 End")
         }
-        val job2 = GlobalScope.launch {
+        val job2 = launch(Dispatchers.Default) {
             log("Job2 Start")
             dataLoader.dispatch()
             dataLoader.dispatch()

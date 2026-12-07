@@ -1,2 +1,4 @@
 [tools]
-java = "temurin-11"
+java = "temurin-25"
+node = "lts"
+"npm:release-please" = "17"

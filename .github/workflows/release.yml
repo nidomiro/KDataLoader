@@ -1,0 +1,100 @@
+name: Release
+
+# Manual trigger only. One run does, in this order:
+#  1. If a release PR was merged (label "autorelease: pending"): check + publish exactly that commit to
+#     Maven Central, then create the tag and GitHub release (release notes = CHANGELOG entry).
+#     If check/publish fails, nothing is tagged and the next run retries.
+#  2. Open/update the next release PR (version bump + CHANGELOG.md from Conventional Commits).
+# So: run -> review and merge the release PR -> run again to release.
+# Everything runs in one macOS job: Apple targets only build there, check and publish share the Gradle caches,
+# and Central Portal expects all artifacts of a version in one deployment.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump for the next release PR (auto = derived from Conventional Commits)"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+        default: auto
+      prerelease:
+        description: "Pre-release type for the next release PR (none = final release)"
+        type: choice
+        options:
+          - none
+          - alpha
+          - beta
+          - rc
+        default: none
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    name: Release KDataLoader
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up tools (mise)
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
+
+      - name: Find merged release PR
+        id: pending
+        run: |
+          sha=$(gh pr list --state merged --label "autorelease: pending" --base "${{ github.ref_name }}" \
+            --json mergeCommit --jq '.[0].mergeCommit.oid // empty')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Compute forced version
+        id: bump
+        if: ${{ inputs.bump != 'auto' }}
+        run: |
+          IFS=. read -r major minor patch <<< "$(jq -r '."."' .release-please-manifest.json)"
+          patch="${patch%%-*}" # strip a pre-release suffix of the current version, e.g. 0.6.0-alpha.1
+          case "${{ inputs.bump }}" in
+            major) version="$((major + 1)).0.0" ;;
+            minor) version="$major.$((minor + 1)).0" ;;
+            patch) version="$major.$minor.$((patch + 1))" ;;
+          esac
+          if [ "${{ inputs.prerelease }}" != "none" ]; then version="$version-${{ inputs.prerelease }}.1"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check and publish to Maven Central
+        if: ${{ steps.pending.outputs.sha != '' }}
+        run: |
+          git checkout --detach "${{ steps.pending.outputs.sha }}"
+          ./gradlew --stacktrace check publishToMavenCentral
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_SECRET_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+
+      - name: Create tag and GitHub release
+        if: ${{ steps.pending.outputs.sha != '' }}
+        run: release-please github-release --token "$GH_TOKEN" --repo-url "${{ github.repository }}"
+
+      - name: Open or update release PR
+        run: |
+          release_as=()
+          if [ -n "${{ steps.bump.outputs.version }}" ]; then
+            release_as=(--release-as "${{ steps.bump.outputs.version }}")
+          fi
+          prerelease=()
+          if [ "${{ inputs.prerelease }}" != "none" ]; then
+            prerelease=(--versioning-strategy prerelease --prerelease-type "${{ inputs.prerelease }}")
+          fi
+          release-please release-pr --token "$GH_TOKEN" --repo-url "${{ github.repository }}" \
+            --target-branch "${{ github.ref_name }}" "${release_as[@]}" "${prerelease[@]}"

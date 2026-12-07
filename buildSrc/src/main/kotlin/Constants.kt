@@ -16,10 +16,6 @@ object Constants {
 
     }
 
-    object BuildLibVersions {
-        const val kotlin = "1.7.10"
-    }
-
 }
 
 data class Developer(
