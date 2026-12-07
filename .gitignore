@@ -10,3 +10,5 @@ public/
 local.properties
 test.out
 .kotlin/errors/
+.kotlin/sessions/
+buildSrc/.kotlin/errors/
