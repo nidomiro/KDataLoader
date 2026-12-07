@@ -6,6 +6,9 @@ package nidomiro.kdataloader
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlin.test.Test
@@ -712,6 +715,29 @@ class SimpleDataLoaderImplTest {
 
         assertThat(loadCalls).hasSize(1)
         assertThat(loadCalls[0]).hasSize(deferredList.size)
+    }
+
+    @Test
+    fun dispatch_propagates_cancellation_of_the_calling_coroutine() = runBlockingWithTimeout {
+        val batchLoaderStarted = CompletableDeferred<Unit>()
+        val dataLoader = SimpleDataLoaderImpl<Int, Int> { ids ->
+            batchLoaderStarted.complete(Unit)
+            delay(10_000)
+            ids.map { ExecutionResult.Success(it) }
+        }
+
+        val deferred = dataLoader.loadAsync(1)
+        var dispatchReturnedNormally = false
+        val dispatchJob = launch {
+            dataLoader.dispatch()
+            dispatchReturnedNormally = true
+        }
+        batchLoaderStarted.await()
+        dispatchJob.cancel()
+        dispatchJob.join()
+
+        assertThat(dispatchReturnedNormally).isFalse()
+        assertThat(deferred.isCancelled).isTrue()
     }
 
 }

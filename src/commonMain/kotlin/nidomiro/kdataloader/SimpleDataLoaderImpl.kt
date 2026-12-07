@@ -101,6 +101,11 @@ open class SimpleDataLoaderImpl<K, R>(
                 val queueEntry = queueEntries[i]
                 handleSingleBatchLoaderResult(result, queueEntry)
             }
+        } catch (e: CancellationException) {
+            // The dispatching coroutine was cancelled: the entries cannot be resolved anymore,
+            // so cancel them (and drop them from the cache) and propagate the cancellation.
+            withContext(NonCancellable) { handleCompleteBatchLoaderFailure(queueEntries, e) }
+            throw e
         } catch (e: Throwable) {
             handleCompleteBatchLoaderFailure(queueEntries, e)
         }
