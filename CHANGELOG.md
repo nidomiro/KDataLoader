@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0-alpha.2](https://github.com/nidomiro/KDataLoader/compare/v0.6.0-alpha.1...v0.6.0-alpha.2) (2026-12-07)
+
+
+### Miscellaneous Chores
+
+* empty-test-commit ([d530ab9](https://github.com/nidomiro/KDataLoader/commit/d530ab9568cc457b31503ce4e32f98812e285f67))
+* use virtual time for TimedAutoDispatcher tests ([#23](https://github.com/nidomiro/KDataLoader/issues/23)) ([b08ef98](https://github.com/nidomiro/KDataLoader/commit/b08ef98baa9ba7fcef9d061545cec564c7dbf787))
+
 ## [0.6.0-alpha.1](https://github.com/nidomiro/KDataLoader/compare/v0.5.2...v0.6.0-alpha.1) (2026-12-07)
 
 
