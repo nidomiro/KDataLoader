@@ -56,18 +56,38 @@ jobs:
             --json mergeCommit --jq '.[0].mergeCommit.oid // empty')
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - name: Compute forced version
-        id: bump
-        if: ${{ inputs.bump != 'auto' }}
+      # release-please ignores CLI flags like --versioning-strategy/--prerelease-type when a config file is used,
+      # so the version is computed here and forced with --release-as.
+      - name: Compute release version
+        id: version
+        if: ${{ inputs.bump != 'auto' || inputs.prerelease != 'none' }}
+        env:
+          BUMP: ${{ inputs.bump }}
+          PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          IFS=. read -r major minor patch <<< "$(jq -r '."."' .release-please-manifest.json)"
-          patch="${patch%%-*}" # strip a pre-release suffix of the current version, e.g. 0.6.0-alpha.1
-          case "${{ inputs.bump }}" in
-            major) version="$((major + 1)).0.0" ;;
-            minor) version="$major.$((minor + 1)).0" ;;
-            patch) version="$major.$minor.$((patch + 1))" ;;
-          esac
-          if [ "${{ inputs.prerelease }}" != "none" ]; then version="$version-${{ inputs.prerelease }}.1"; fi
+          current=$(jq -r '."."' .release-please-manifest.json)   # e.g. 0.5.2 or 0.6.0-alpha.1
+          core="${current%%-*}"
+          if [ "$BUMP" = auto ]; then
+            # let release-please pick the next version from the commits, then add the pre-release suffix
+            title=$(release-please release-pr --dry-run --token "$GH_TOKEN" --repo-url "${{ github.repository }}" \
+              --target-branch "${{ github.ref_name }}" | sed -n 's/^title: .*release //p')
+            base="${title%%-*}"
+            if [ -z "$base" ]; then echo "No releasable commits, nothing to do"; exit 0; fi
+          else
+            IFS=. read -r major minor patch <<< "$core"
+            case "$BUMP" in
+              major) base="$((major + 1)).0.0" ;;
+              minor) base="$major.$((minor + 1)).0" ;;
+              patch) base="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          version="$base"
+          if [ "$PRERELEASE" != none ]; then
+            n=1
+            if [[ "$current" =~ ^${base}-${PRERELEASE}\.([0-9]+)$ ]]; then n=$((BASH_REMATCH[1] + 1)); fi
+            version="$base-$PRERELEASE.$n"
+          fi
+          echo "Release version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Check and publish to Maven Central
@@ -87,14 +107,10 @@ jobs:
         run: release-please github-release --token "$GH_TOKEN" --repo-url "${{ github.repository }}"
 
       - name: Open or update release PR
+        env:
+          RELEASE_AS: ${{ steps.version.outputs.version }}
         run: |
           release_as=()
-          if [ -n "${{ steps.bump.outputs.version }}" ]; then
-            release_as=(--release-as "${{ steps.bump.outputs.version }}")
-          fi
-          prerelease=()
-          if [ "${{ inputs.prerelease }}" != "none" ]; then
-            prerelease=(--versioning-strategy prerelease --prerelease-type "${{ inputs.prerelease }}")
-          fi
+          if [ -n "$RELEASE_AS" ]; then release_as=(--release-as "$RELEASE_AS"); fi
           release-please release-pr --token "$GH_TOKEN" --repo-url "${{ github.repository }}" \
-            --target-branch "${{ github.ref_name }}" "${release_as[@]}" "${prerelease[@]}"
+            --target-branch "${{ github.ref_name }}" ${release_as[@]+"${release_as[@]}"}
