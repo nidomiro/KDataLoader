@@ -25,15 +25,15 @@ class TimedAutoDispatcherImpl<K, R> internal constructor(
     override val coroutineContext = Job(parent)
 
     init {
-        CoroutineScope(coroutineContext + dispatcher).launch {
-            var job: Job? = null
+        val scope = CoroutineScope(coroutineContext + dispatcher)
+        scope.launch {
+            var timer: Job? = null
             for (msg in autoChannel) {
-                job?.cancel()
-                job = launch {
+                // only the pending wait is restarted; a dispatch that already started must run to completion
+                timer?.cancel()
+                timer = launch {
                     delay(options.waitInterval)
-                    if (isActive) {
-                        dispatch()
-                    }
+                    scope.launch { dispatch() }
                 }
             }
         }
