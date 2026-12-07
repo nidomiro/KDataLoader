@@ -102,7 +102,11 @@ open class SimpleDataLoaderImpl<K, R>(
     ) {
         statisticsCollector.incBatchCallsExecutedAsync()
         try {
-            batchLoader(keys).forEachIndexed { i, result ->
+            val results = batchLoader(keys)
+            check(results.size == keys.size) {
+                "Batch loader returned ${results.size} results for ${keys.size} keys; the result count must match the key count"
+            }
+            results.forEachIndexed { i, result ->
                 handleSingleBatchLoaderResult(result, pendingLoads[i])
             }
         } catch (e: Throwable) {

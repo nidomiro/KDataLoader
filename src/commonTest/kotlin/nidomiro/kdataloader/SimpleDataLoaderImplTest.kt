@@ -744,4 +744,40 @@ class SimpleDataLoaderImplTest {
         assertThat(succeeding.await()).isEqualTo(listOf(2))
     }
 
+    @Test
+    fun fails_all_loads_when_batch_loader_returns_fewer_results_than_keys() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl<String, String> { ids ->
+            ids.dropLast(1).map { ExecutionResult.Success(it) }
+        }
+
+        val a = dataLoader.loadAsync("A")
+        val b = dataLoader.loadAsync("B")
+        dataLoader.dispatch()
+
+        assertFailure { a.await() }.hasClass(IllegalStateException::class)
+        assertFailure { b.await() }.hasClass(IllegalStateException::class)
+    }
+
+    @Test
+    fun fails_all_loads_and_keeps_cache_consistent_when_batch_loader_returns_more_results_than_keys() =
+        runBlockingWithTimeout {
+            var calls = 0
+            val dataLoader = SimpleDataLoaderImpl<String, String> { ids ->
+                calls++
+                if (calls == 1) (ids + "extra").map { ExecutionResult.Success(it) }
+                else ids.map { ExecutionResult.Success(it) }
+            }
+
+            val a = dataLoader.loadAsync("A")
+            val b = dataLoader.loadAsync("B")
+            dataLoader.dispatch()
+
+            assertFailure { a.await() }.hasClass(IllegalStateException::class)
+            assertFailure { b.await() }.hasClass(IllegalStateException::class)
+
+            val retry = dataLoader.loadAsync("A")
+            dataLoader.dispatch()
+            assertThat(retry.await()).isEqualTo("A")
+        }
+
 }
