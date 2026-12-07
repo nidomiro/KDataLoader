@@ -1,5 +1,6 @@
 package nidomiro.kdataloader
 
+import assertk.all
 import assertk.assertThat
 import assertk.assertions.*
 import kotlinx.coroutines.*
@@ -76,6 +77,77 @@ class TimedAutoDispatcherDataLoaderTest {
         assertThat(dataLoader.createStatisticsSnapshot().dispatchMethodCalled).isEqualTo(2)
 
         assertThat(res.await()).isEqualTo(25)
+    }
+
+    @Test
+    fun loadAsync_after_parent_cancellation_fails_fast_instead_of_hanging() = runTest {
+        val parent = Job()
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(),
+            identityBatchLoader<Int>(),
+            parent,
+            StandardTestDispatcher(testScheduler),
+        )
+        parent.cancel()
+        testScheduler.runCurrent()
+
+        val result = runCatching { withTimeout(1_000) { dataLoader.loadAsync(1) } }
+
+        assertThat(result.exceptionOrNull()).isNotNull().all {
+            isInstanceOf<IllegalStateException>()
+            hasMessage("TimedAutoDispatcherImpl is cancelled")
+        }
+    }
+
+    @Test
+    fun loadAsync_after_cancel_fails_without_orphaning_a_cache_entry() = runTest {
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(),
+            identityBatchLoader<Int>(),
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+        dataLoader.cancel()
+
+        val failure = runCatching { dataLoader.loadAsync(1) }.exceptionOrNull()
+        val statistics = dataLoader.createStatisticsSnapshot()
+
+        assertThat(failure).isNotNull().isInstanceOf<IllegalStateException>()
+        assertThat(failure!!.message).isEqualTo("TimedAutoDispatcherImpl is cancelled")
+        assertThat(statistics.loadAsyncMethodCalled to statistics.objectsRequested).isEqualTo(0L to 0L)
+    }
+
+    @Test
+    fun cancel_does_not_throw_when_the_batch_loader_fails_and_exceptions_are_not_cached() = runTest {
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(cacheExceptions = false),
+            identityBatchLoaderThatThrowsOnOddNumber(),
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+        val deferred = dataLoader.loadAsync(1)
+
+        val cancelResult = runCatching { dataLoader.cancel() }
+
+        assertThat(cancelResult.exceptionOrNull()).isNull()
+        assertThat(runCatching { deferred.await() }.exceptionOrNull()).isNotNull().isInstanceOf<IllegalStateException>()
+    }
+
+    @Test
+    fun internal_clear_after_a_failed_dispatch_does_not_rearm_the_timer() = runTest {
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(cacheExceptions = false),
+            identityBatchLoaderThatFailsCompletely(),
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+        val deferred = dataLoader.loadAsync(1)
+        deferred.join()
+
+        delay(1_000)
+
+        assertThat(dataLoader.createStatisticsSnapshot().dispatchMethodCalled).isEqualTo(1)
+        dataLoader.cancel()
     }
 
 }
