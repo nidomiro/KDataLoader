@@ -47,6 +47,7 @@ interface DataLoader<K, R> {
     /**
      * Primes the cache with the given [Throwable].
      * After priming the [BatchLoader] will not be called with this key, if [DataLoaderOptions.cacheExceptions] = true.
+     * If [DataLoaderOptions.cacheExceptions] = false this is a no-op (apart from statistics), as exceptions are never cached.
      */
     suspend fun prime(key: K, value: Throwable)
 

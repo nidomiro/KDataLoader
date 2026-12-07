@@ -396,6 +396,23 @@ class SimpleDataLoaderImplTest {
         assertThat(loadCalls).isEqualTo(listOf<List<Int>>())
     }
 
+    @Test
+    fun prime_cache_with_error_is_ignored_if_exceptions_are_not_cached() = runBlockingWithTimeout {
+        val loadCalls = mutableListOf<List<Int>>()
+        val dataLoader = SimpleDataLoaderImpl(
+            DataLoaderOptions(cacheExceptions = false),
+            identityBatchLoader(loadCalls)
+        )
+
+        dataLoader.prime(1, IllegalStateException("Prime"))
+
+        val deferred1 = dataLoader.loadAsync(1)
+        dataLoader.dispatch()
+
+        assertThat(deferred1.await()).isEqualTo(1)
+        assertThat(loadCalls).isEqualTo(listOf(listOf(1)))
+    }
+
 
     // Error Handling
 
