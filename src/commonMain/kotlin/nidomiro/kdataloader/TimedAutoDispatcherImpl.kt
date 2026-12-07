@@ -20,19 +20,20 @@ class TimedAutoDispatcherImpl<K, R> internal constructor(
         parent: Job? = null,
     ) : this(options, batchLoader, parent, EmptyCoroutineContext)
 
-    private val autoChannel = Channel<Unit>()
+    // Conflated + trySend: signalling never suspends, so a cancelled loader can neither hang nor throw here
+    private val autoChannel = Channel<Unit>(Channel.CONFLATED)
     override val coroutineContext = Job(parent)
 
     init {
-        CoroutineScope(coroutineContext + dispatcher).launch {
-            var job: Job? = null
+        val scope = CoroutineScope(coroutineContext + dispatcher)
+        scope.launch {
+            var timer: Job? = null
             for (msg in autoChannel) {
-                job?.cancel()
-                job = launch {
+                // only the pending wait is restarted; a dispatch that already started must run to completion
+                timer?.cancel()
+                timer = launch {
                     delay(options.waitInterval)
-                    if (isActive) {
-                        dispatch()
-                    }
+                    scope.launch { dispatch() }
                 }
             }
         }
@@ -44,28 +45,38 @@ class TimedAutoDispatcherImpl<K, R> internal constructor(
         dispatch()
     }
 
+    private fun ensureActive() {
+        check(coroutineContext.isActive) { "TimedAutoDispatcherImpl is cancelled" }
+    }
+
+    private fun rearmTimer() {
+        autoChannel.trySend(Unit)
+    }
+
     override suspend fun loadAsync(key: K): Deferred<R> {
-        return super.loadAsync(key).also { autoChannel.send(Unit) }
+        ensureActive()
+        return super.loadAsync(key).also { rearmTimer() }
     }
 
     override suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>> {
-        return super.loadManyAsync(*keys).also { autoChannel.send(Unit) }
+        ensureActive()
+        return super.loadManyAsync(*keys).also { rearmTimer() }
     }
 
     override suspend fun clear(key: K) {
-        super.clear(key).also { autoChannel.send(Unit) }
+        super.clear(key).also { rearmTimer() }
     }
 
     override suspend fun clearAll() {
-        super.clearAll().also { autoChannel.send(Unit) }
+        super.clearAll().also { rearmTimer() }
     }
 
     override suspend fun prime(key: K, value: R) {
-        super.prime(key, value).also { autoChannel.send(Unit) }
+        super.prime(key, value).also { rearmTimer() }
     }
 
-    override suspend fun prime(key: K, value: Throwable){
-        super.prime(key, value).also { autoChannel.send(Unit) }
+    override suspend fun prime(key: K, value: Throwable) {
+        super.prime(key, value).also { rearmTimer() }
     }
 
 }
