@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.maven.publish)
+    // Lock-free counters in common code; on JVM and JS the atomics compile to the platform's own
+    alias(libs.plugins.atomicfu)
 }
 
 group = "de.nidomiro"

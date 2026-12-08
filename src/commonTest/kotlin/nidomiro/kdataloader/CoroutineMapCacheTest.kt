@@ -28,6 +28,18 @@ class CoroutineMapCacheTest {
     }
 
     @Test
+    fun callOnCacheHit_runs_after_the_lock_is_released_and_may_use_the_cache() = runBlockingWithTimeout {
+        val cache = CoroutineMapCache<String, Int>()
+        cache.getOrCreate("A") { CompletableDeferred(1) }
+
+        // a hit callback that takes the cache's lock itself would wait forever inside the lock
+        val hit = cache.getOrCreate("A", { CompletableDeferred(-1) }, { cache.clear("A") })
+        val afterClear = cache.getOrCreate("A") { CompletableDeferred(2) }
+
+        assertThat(hit.await() to afterClear.await()).isEqualTo(1 to 2)
+    }
+
+    @Test
     fun clear_key_removes_and_returns_only_that_entry() = runBlockingWithTimeout {
         val cache = CoroutineMapCache<String, Int>()
         val a = CompletableDeferred(1)
