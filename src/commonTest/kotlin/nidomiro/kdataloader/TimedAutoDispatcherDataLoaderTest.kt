@@ -7,6 +7,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import nidomiro.kdataloader.statistics.DataLoaderStatistics
+import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import kotlin.test.Test
 
 // Virtual time (runTest + the test dispatcher passed to the loader): delays are exact and independent of the
@@ -168,6 +170,138 @@ class TimedAutoDispatcherDataLoaderTest {
 
         assertThat(listOf(first.await(), second.await())).isEqualTo(listOf(1, 2))
         dataLoader.cancel()
+    }
+
+    @Test
+    fun a_steady_stream_of_loads_is_dispatched_after_maxWaitInterval() = runTest {
+        val batches = mutableListOf<Pair<Long, List<Int>>>()
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(), // waitInterval = 100, maxWaitInterval = 1_000
+            { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+
+        // a load every 60 ms keeps restarting the wait interval
+        val loads = (0 until 25).map { key -> dataLoader.loadAsync(key).also { delay(60) } }
+        loads.awaitAll()
+
+        // first batch: maxWaitInterval after key 0 (loads at 0..960 ms); second: waitInterval after key 24 (1_440 ms)
+        assertThat(batches).isEqualTo(listOf(1_000L to (0..16).toList(), 1_540L to (17..24).toList()))
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun without_maxWaitInterval_only_the_wait_interval_counts() = runTest {
+        val batches = mutableListOf<Pair<Long, List<Int>>>()
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(maxWaitInterval = null),
+            { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+
+        val loads = (0 until 25).map { key -> dataLoader.loadAsync(key).also { delay(60) } }
+        loads.awaitAll()
+
+        assertThat(batches).isEqualTo(listOf(1_540L to (0..24).toList()))
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun loads_are_dispatched_immediately_once_maxBatchSize_loads_are_queued() = runTest {
+        val batches = mutableListOf<Pair<Long, List<Int>>>()
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(maxBatchSize = 3),
+            { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+
+        (1..3).map { dataLoader.loadAsync(it) }.awaitAll()
+        delay(10)
+        dataLoader.loadAsync(4).await()
+
+        assertThat(batches to dataLoader.createStatisticsSnapshot().dispatchMethodCalled)
+            .isEqualTo(listOf(0L to listOf(1, 2, 3), 110L to listOf(4)) to 2L)
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun cache_hits_primes_and_clears_do_not_restart_the_wait() = runTest {
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(),
+            identityBatchLoader<Int>(),
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+
+        val first = dataLoader.loadAsync(1)
+        delay(50)
+        val cacheHit = dataLoader.loadAsync(1)
+        dataLoader.prime(2, 2)
+        dataLoader.clear(3)
+
+        assertThat(listOf(first.await(), cacheHit.await()) to currentTime).isEqualTo(listOf(1, 1) to 100L)
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun failed_results_fail_only_their_loads() = runTest {
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(),
+            identityBatchLoaderThatThrowsOnOddNumber(),
+            null,
+            StandardTestDispatcher(testScheduler),
+        )
+
+        val results = listOf(dataLoader.loadAsync(1), dataLoader.loadAsync(2)).map { deferred ->
+            runCatching { deferred.await() }.fold({ "value $it" }, { "${it::class.simpleName}: ${it.message}" })
+        }
+
+        assertThat(results).isEqualTo(listOf("IllegalStateException: Test", "value 2"))
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun uses_the_given_statistics_collector() = runTest {
+        val statisticsCollector = SimpleStatisticsCollector()
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(),
+            identityBatchLoader<Int>(),
+            null,
+            StandardTestDispatcher(testScheduler),
+            statisticsCollector,
+        )
+
+        dataLoader.loadAsync(1).await()
+
+        assertThat(statisticsCollector.createStatisticsSnapshot()).isEqualTo(
+            DataLoaderStatistics(
+                loadAsyncMethodCalled = 1,
+                objectsRequested = 1,
+                dispatchMethodCalled = 1,
+                batchCallsExecuted = 1,
+            )
+        )
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun options_reject_negative_intervals_and_a_maxBatchSize_below_1() {
+        val failures = listOf(
+            runCatching { TimedAutoDispatcherDataLoaderOptions<Int, Int>(waitInterval = -1) },
+            runCatching { TimedAutoDispatcherDataLoaderOptions<Int, Int>(maxWaitInterval = -1) },
+            runCatching { TimedAutoDispatcherDataLoaderOptions<Int, Int>(maxBatchSize = 0) },
+        ).map { it.exceptionOrNull()?.message }
+
+        assertThat(failures).isEqualTo(
+            listOf(
+                "waitInterval must not be negative, was -1",
+                "maxWaitInterval must not be negative or null, was -1",
+                "maxBatchSize must be greater than 0 or null, was 0",
+            )
+        )
     }
 
 }

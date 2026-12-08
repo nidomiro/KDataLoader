@@ -314,10 +314,10 @@ class DataLoaderStatisticsTest {
 
         val first = dataLoader.loadManyAsync(1, 2)
         dataLoader.dispatch()
-        runCatching { first.await() }
+        first.join()
         val retry = dataLoader.loadAsync(1)
         dataLoader.dispatch()
-        runCatching { retry.await() }
+        retry.join()
 
         // failed entries are removed internally: no clear call, and the retry is no cache hit
         assertThat(dataLoader.createStatisticsSnapshot()).isEqualTo(

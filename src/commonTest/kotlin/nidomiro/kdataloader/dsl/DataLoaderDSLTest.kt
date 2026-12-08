@@ -1,13 +1,13 @@
 package nidomiro.kdataloader.dsl
 
-import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
-import assertk.assertions.isInstanceOf
-import assertk.assertions.isNull
 import nidomiro.kdataloader.BatchMode
+import nidomiro.kdataloader.CoroutineMapCache
 import nidomiro.kdataloader.ExecutionResult
 import nidomiro.kdataloader.runBlockingWithTimeout
+import nidomiro.kdataloader.statistics.DataLoaderStatistics
+import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import kotlin.test.Test
 
 class DataLoaderDSLTest {
@@ -47,8 +47,7 @@ class DataLoaderDSLTest {
 
         val deferred1 = dataLoader.loadAsync(1)
         val deferred2 = dataLoader.loadAsync(2)
-        assertThat(deferred1.await()).isEqualTo("1")
-        assertThat(deferred2.await()).isEqualTo("2")
+        assertThat(listOf(deferred1.await(), deferred2.await())).isEqualTo(listOf("1", "2"))
 
     }
 
@@ -73,18 +72,11 @@ class DataLoaderDSLTest {
                 }
 
 
-            val deferred1 = dataLoader.loadAsync(1)
-            val deferred2 = dataLoader.loadAsync(2)
+            val failures = listOf(dataLoader.loadAsync(1), dataLoader.loadAsync(2)).map { deferred ->
+                runCatching { deferred.await() }.exceptionOrNull()?.let { "${it::class.simpleName}: ${it.message}" }
+            }
 
-            assertFailure { deferred1.await() }
-                .isInstanceOf(IllegalArgumentException::class)
-                .transform { it.message }
-                .isEqualTo("1")
-
-            assertFailure { deferred2.await() }
-                .isInstanceOf(IllegalArgumentException::class)
-                .transform { it.message }
-                .isEqualTo("2")
+            assertThat(failures).isEqualTo(listOf("IllegalArgumentException: 1", "IllegalArgumentException: 2"))
 
         }
 
@@ -102,20 +94,58 @@ class DataLoaderDSLTest {
                 }) {
                     configure {
                         cache {
-                            disabled
+                            enabled = false
                             cacheExceptions = false
                         }
                         batchMode = BatchMode.LoadInBatch(batchSize = 1)
                     }
                 }
 
-            assertThat(dataLoader.options.batchMode).isInstanceOf(BatchMode.LoadInBatch::class)
-            assertThat(dataLoader.options.batchMode)
-                .transform { (it as? BatchMode.LoadInBatch)?.batchSize }
-                .isEqualTo(1)
-            assertThat(dataLoader.options.cache).isNull()
-            assertThat(dataLoader.options.cacheExceptions).isEqualTo(false)
-
-
+            assertThat(dataLoader.options.let { Triple(it.batchMode, it.cache, it.cacheExceptions) })
+                .isEqualTo(Triple(BatchMode.LoadInBatch(batchSize = 1), null, false))
         }
+
+    @Test
+    fun configure_blocks_are_applied_in_order() = runBlockingWithTimeout {
+        val dataLoader = dataLoader({ keys: List<Int> -> keys.map { ExecutionResult.Success(it) } }) {
+            configure {
+                batchMode = BatchMode.LoadInBatch(batchSize = 1)
+                cache { cacheExceptions = false }
+            }
+            configure {
+                batchMode = BatchMode.LoadInBatch(batchSize = 2)
+                cache { enabled = false }
+            }
+        }
+
+        assertThat(dataLoader.options.let { Triple(it.batchMode, it.cache, it.cacheExceptions) })
+            .isEqualTo(Triple(BatchMode.LoadInBatch(batchSize = 2), null, false))
+    }
+
+    @Test
+    fun disabling_the_cache_wins_over_an_implementation() = runBlockingWithTimeout {
+        val dataLoader = dataLoader({ keys: List<Int> -> keys.map { ExecutionResult.Success(it) } }) {
+            configure {
+                cache {
+                    enabled = false
+                    implementation { CoroutineMapCache() }
+                }
+            }
+        }
+
+        assertThat(dataLoader.options.cache).isEqualTo(null)
+    }
+
+    @Test
+    fun uses_the_configured_statistics_collector() = runBlockingWithTimeout {
+        val statisticsCollector = SimpleStatisticsCollector()
+        val dataLoader = dataLoader({ keys: List<Int> -> keys.map { ExecutionResult.Success(it) } }) {
+            statisticsCollector { statisticsCollector }
+        }
+
+        dataLoader.loadAsync(1)
+
+        assertThat(statisticsCollector.createStatisticsSnapshot())
+            .isEqualTo(DataLoaderStatistics(loadAsyncMethodCalled = 1, objectsRequested = 1))
+    }
 }

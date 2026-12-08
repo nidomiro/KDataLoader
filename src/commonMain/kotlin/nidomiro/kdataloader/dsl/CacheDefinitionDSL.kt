@@ -4,42 +4,26 @@ import nidomiro.kdataloader.Cache
 import nidomiro.kdataloader.CoroutineMapCache
 
 class CacheDefinitionDSL<K, R> {
-    private var cacheState: State<K, R> = State.Default()
+    private var cacheFactory: () -> Cache<K, R> = { CoroutineMapCache() }
 
     /**
-     * Disable cache
+     * Whether the loader caches loads; `false` disables the cache regardless of [implementation]
      */
-    val disabled: Unit
-        get() {
-            cacheState = State.Called(null)
-        }
-
-    /**
-     * Enable cache
-     */
-    val enabled = CacheEnabledDSL()
+    var enabled: Boolean = true
 
     /**
      * Cache Exceptional States?
      */
     var cacheExceptions: Boolean = true
 
-    fun getConfiguredInstance(): Cache<K, R>? {
-        return when (val currentCacheState = cacheState) {
-            is State.Default -> CoroutineMapCache()
-            is State.Called -> currentCacheState.instance
-        }
+    /**
+     * The cache implementation (default: [CoroutineMapCache]).
+     * [factory] is called once per loader, so loaders of one factory only share a cache if [factory] returns the same
+     * instance every time.
+     */
+    fun implementation(factory: () -> Cache<K, R>) {
+        cacheFactory = factory
     }
 
-
-    private sealed class State<K, R> {
-        data class Called<K, R>(val instance: Cache<K, R>?) : State<K, R>()
-        class Default<K, R> : State<K, R>()
-    }
-
-    inner class CacheEnabledDSL {
-        infix fun with(instance: Cache<K, R>) {
-            cacheState = State.Called(instance)
-        }
-    }
+    internal fun createCache(): Cache<K, R>? = if (enabled) cacheFactory() else null
 }
