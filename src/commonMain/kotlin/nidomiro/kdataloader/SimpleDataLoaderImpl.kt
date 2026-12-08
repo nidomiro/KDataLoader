@@ -188,7 +188,9 @@ public open class SimpleDataLoaderImpl<K, R>(
 
     override suspend fun prime(key: K, value: Throwable) {
         statisticsCollector.incPrimeMethodCalled()
-        if (!options.cacheExceptions) return
+        if (!options.cacheExceptions) {
+            return
+        }
         options.cache?.getOrCreate(key) {
             CompletableDeferred<R>().apply {
                 completeExceptionally(value)
@@ -207,11 +209,16 @@ public open class SimpleDataLoaderImpl<K, R>(
  */
 @OptIn(ExperimentalCoroutinesApi::class) // getCompleted
 private fun <T> Deferred<T>.toCallerDeferred(): Deferred<T> {
-    if (isCompleted) return this
+    if (isCompleted) {
+        return this
+    }
     val callerDeferred = CompletableDeferred<T>()
     invokeOnCompletion { cause ->
-        if (cause == null) callerDeferred.complete(getCompleted())
-        else callerDeferred.completeExceptionally(cause)
+        if (cause == null) {
+            callerDeferred.complete(getCompleted())
+        } else {
+            callerDeferred.completeExceptionally(cause)
+        }
     }
     return callerDeferred
 }
@@ -233,7 +240,11 @@ private fun <T> List<Deferred<T>>.combine(): Deferred<List<T>> {
             // with its cause
             if (!load.isCompleted || load.isCancelled) {
                 load.invokeOnCompletion { cause ->
-                    if (cause == null) awaitFrom(i + 1) else combined.completeExceptionally(cause)
+                    if (cause == null) {
+                        awaitFrom(i + 1)
+                    } else {
+                        combined.completeExceptionally(cause)
+                    }
                 }
                 return
             }

@@ -59,8 +59,9 @@ public class TimedAutoDispatcherImpl<K, R>(
                         Signal.LoadQueued -> {
                             waitTimer?.cancel()
                             waitTimer = elapseAfter(options.waitInterval)
-                            if (maxWaitTimer == null)
+                            if (maxWaitTimer == null) {
                                 maxWaitTimer = options.maxWaitInterval?.let { elapseAfter(it) }
+                            }
                             false
                         }
 

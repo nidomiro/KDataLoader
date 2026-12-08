@@ -29,7 +29,9 @@ public class CoroutineMapCache<K, V> : Cache<K, V> {
                 currentVal
             }
         }
-        if (isHit) callOnCacheHit()
+        if (isHit) {
+            callOnCacheHit()
+        }
         return value
     }
 

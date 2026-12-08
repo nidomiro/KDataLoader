@@ -793,8 +793,11 @@ class SimpleDataLoaderImplTest {
             val dataLoader =
                 SimpleDataLoaderImpl<String, String> { ids ->
                     calls++
-                    if (calls == 1) (ids + "extra").map { ExecutionResult.Success(it) }
-                    else ids.map { ExecutionResult.Success(it) }
+                    if (calls == 1) {
+                        (ids + "extra").map { ExecutionResult.Success(it) }
+                    } else {
+                        ids.map { ExecutionResult.Success(it) }
+                    }
                 }
 
             val a = dataLoader.loadAsync("A")
