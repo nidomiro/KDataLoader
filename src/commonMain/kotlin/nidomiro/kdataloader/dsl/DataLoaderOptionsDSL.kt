@@ -8,19 +8,19 @@ import nidomiro.kdataloader.DEFAULT_WAIT_INTERVAL
 import nidomiro.kdataloader.DataLoaderOptions
 import nidomiro.kdataloader.TimedAutoDispatcherDataLoaderOptions
 
-open class DataLoaderOptionsDSL<K, R> {
+public open class DataLoaderOptionsDSL<K, R> internal constructor() {
 
     internal val cacheDefinitionDSL = CacheDefinitionDSL<K, R>()
 
     /**
      * The mode of batching
      */
-    var batchMode: BatchMode = BatchMode.LoadInBatch()
+    public var batchMode: BatchMode = BatchMode.LoadInBatch()
 
     /**
      * The cache implementation definition
      */
-    fun cache(block: CacheDefinitionDSL<K, R>.() -> Unit) {
+    public fun cache(block: CacheDefinitionDSL<K, R>.() -> Unit) {
         cacheDefinitionDSL.block()
     }
 
@@ -33,22 +33,22 @@ open class DataLoaderOptionsDSL<K, R> {
 
 }
 
-class TimedDataLoaderOptionsDSL<K, R> : DataLoaderOptionsDSL<K, R>() {
+public class TimedDataLoaderOptionsDSL<K, R> internal constructor() : DataLoaderOptionsDSL<K, R>() {
 
     /**
      * See [TimedAutoDispatcherDataLoaderOptions.waitInterval]
      */
-    var waitInterval: Long = DEFAULT_WAIT_INTERVAL
+    public var waitInterval: Long = DEFAULT_WAIT_INTERVAL
 
     /**
      * See [TimedAutoDispatcherDataLoaderOptions.maxWaitInterval]
      */
-    var maxWaitInterval: Long? = DEFAULT_MAX_WAIT_INTERVAL
+    public var maxWaitInterval: Long? = DEFAULT_MAX_WAIT_INTERVAL
 
     /**
      * See [TimedAutoDispatcherDataLoaderOptions.maxBatchSize]
      */
-    var maxBatchSize: Int? = null
+    public var maxBatchSize: Int? = null
 
     internal fun toTimedAutoDispatcherDataLoaderOptions() = TimedAutoDispatcherDataLoaderOptions(
         waitInterval = waitInterval,

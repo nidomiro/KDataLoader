@@ -4,11 +4,11 @@ import kotlinx.coroutines.Deferred
 import kotlin.jvm.JvmName
 import nidomiro.kdataloader.statistics.DataLoaderStatistics
 
-typealias BatchLoader<K, R> = suspend (ids: List<K>) -> List<ExecutionResult<R>>
+public typealias BatchLoader<K, R> = suspend (ids: List<K>) -> List<ExecutionResult<R>>
 
-interface DataLoader<K, R> {
+public interface DataLoader<K, R> {
 
-    val options: DataLoaderOptions<K, R>
+    public val options: DataLoaderOptions<K, R>
 
     /**
      * Loads the value for the given Key.
@@ -18,55 +18,55 @@ interface DataLoader<K, R> {
      * With the cache enabled, all callers of the same key share one load. Cancelling the returned [Deferred]
      * only affects this caller: the shared load and its cache entry stay intact.
      */
-    suspend fun loadAsync(key: K): Deferred<R>
+    public suspend fun loadAsync(key: K): Deferred<R>
 
     /**
      * The same as [loadAsync] but for multiple Keys at once.
      * The values are in the order of [keys]; it fails with the failure of the first failed key in that order.
      */
-    suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>>
+    public suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>>
 
     /**
      * Executes all stored requests via the given batchLoader.
      * After this function finishes all [Deferred] created before are completed.
      */
-    suspend fun dispatch()
+    public suspend fun dispatch()
 
     /**
      * Removes the value of the given Key from the cache
      */
-    suspend fun clear(key: K)
+    public suspend fun clear(key: K)
 
     /**
      * Removes all values from the cache
      */
-    suspend fun clearAll()
+    public suspend fun clearAll()
 
     /**
      * Primes the cache with the given values.
      * After priming the [BatchLoader] will not be called with this key.
      */
-    suspend fun prime(key: K, value: R)
+    public suspend fun prime(key: K, value: R)
 
     /**
      * Primes the cache with the given [Throwable].
      * After priming the [BatchLoader] will not be called with this key, if [DataLoaderOptions.cacheExceptions] = true.
      * If [DataLoaderOptions.cacheExceptions] = false this is a no-op (apart from statistics), as exceptions are never cached.
      */
-    suspend fun prime(key: K, value: Throwable)
+    public suspend fun prime(key: K, value: Throwable)
 
 
     /**
      * Returns a snapshot of the statistics at the point of calling
      */
-    suspend fun createStatisticsSnapshot(): DataLoaderStatistics
+    public suspend fun createStatisticsSnapshot(): DataLoaderStatistics
 
 }
 
 /**
  * @see DataLoader.prime(K, R)
  */
-suspend fun <K, R> DataLoader<K, R>.prime(cacheEntry: Pair<K, R>) {
+public suspend fun <K, R> DataLoader<K, R>.prime(cacheEntry: Pair<K, R>) {
     prime(cacheEntry.first, cacheEntry.second)
 }
 
@@ -74,7 +74,7 @@ suspend fun <K, R> DataLoader<K, R>.prime(cacheEntry: Pair<K, R>) {
  * @see DataLoader.prime(K, Throwable)
  */
 @JvmName("primeFailure")
-suspend fun <K, R> DataLoader<K, R>.prime(cacheEntry: Pair<K, Throwable>) {
+public suspend fun <K, R> DataLoader<K, R>.prime(cacheEntry: Pair<K, Throwable>) {
     prime(cacheEntry.first, cacheEntry.second)
 }
 

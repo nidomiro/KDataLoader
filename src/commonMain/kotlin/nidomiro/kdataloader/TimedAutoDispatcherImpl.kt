@@ -11,7 +11,7 @@ import kotlin.coroutines.EmptyCoroutineContext
  * A [DataLoader] that dispatches on its own, see [TimedAutoDispatcherDataLoaderOptions] for when.
  * Call [cancel] (or cancel `parent`) when it is not needed anymore.
  */
-class TimedAutoDispatcherImpl<K, R> internal constructor(
+public class TimedAutoDispatcherImpl<K, R> internal constructor(
     override val options: TimedAutoDispatcherDataLoaderOptions<K, R>,
     batchLoader: BatchLoader<K, R>,
     parent: Job?,
@@ -20,7 +20,7 @@ class TimedAutoDispatcherImpl<K, R> internal constructor(
     statisticsCollector: StatisticsCollector = SimpleStatisticsCollector(),
 ) : SimpleDataLoaderImpl<K, R>(options, statisticsCollector, batchLoader), CoroutineScope {
 
-    constructor(
+    public constructor(
         options: TimedAutoDispatcherDataLoaderOptions<K, R>,
         batchLoader: BatchLoader<K, R>,
         parent: Job? = null,
@@ -35,7 +35,7 @@ class TimedAutoDispatcherImpl<K, R> internal constructor(
 
     // Unlimited + trySend: signalling never suspends, so a cancelled loader can neither hang nor throw here
     private val signals = Channel<Signal>(Channel.UNLIMITED)
-    override val coroutineContext = Job(parent)
+    override val coroutineContext: CoroutineContext = Job(parent)
 
     init {
         val scope = CoroutineScope(coroutineContext + dispatcher)
@@ -82,7 +82,7 @@ class TimedAutoDispatcherImpl<K, R> internal constructor(
     /**
      * Stops the timers and dispatches the loads queued so far; afterwards new loads fail.
      */
-    suspend fun cancel() {
+    public suspend fun cancel() {
         coroutineContext.cancel()
         signals.close()
         dispatch()

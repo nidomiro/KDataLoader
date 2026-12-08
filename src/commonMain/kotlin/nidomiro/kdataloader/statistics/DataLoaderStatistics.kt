@@ -1,6 +1,6 @@
 package nidomiro.kdataloader.statistics
 
-data class DataLoaderStatistics(
+public data class DataLoaderStatistics(
     val loadAsyncMethodCalled: Long = 0,
     val loadManyAsyncMethodCalled: Long = 0,
     val dispatchMethodCalled: Long = 0,

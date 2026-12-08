@@ -16,7 +16,7 @@ import kotlin.jvm.JvmName
 /**
  * The configuration shared by [DataLoaderDSL] and [TimedDataLoaderDSL]; [O] is the options DSL of [configure].
  */
-abstract class BaseDataLoaderDSL<K, R, O : DataLoaderOptionsDSL<K, R>> {
+public abstract class BaseDataLoaderDSL<K, R, O : DataLoaderOptionsDSL<K, R>> internal constructor() {
 
     private val optionsBlocks = mutableListOf<O.() -> Unit>()
     internal val cachePrimes = mutableMapOf<K, ExecutionResult<R>>()
@@ -25,14 +25,14 @@ abstract class BaseDataLoaderDSL<K, R, O : DataLoaderOptionsDSL<K, R>> {
     /**
      * Lets you configure the [DataLoader]; multiple blocks are applied in the order they were added
      */
-    fun configure(block: O.() -> Unit) {
+    public fun configure(block: O.() -> Unit) {
         optionsBlocks += block
     }
 
     /**
      * Primes the cache with the given value(s), if you have duplicate keys, the last one counts (includes [prime] with [Throwable])
      */
-    fun prime(vararg pairs: Pair<K, R>) {
+    public fun prime(vararg pairs: Pair<K, R>) {
         pairs.forEach { pair ->
             cachePrimes[pair.first] = ExecutionResult.Success(pair.second)
         }
@@ -42,7 +42,7 @@ abstract class BaseDataLoaderDSL<K, R, O : DataLoaderOptionsDSL<K, R>> {
      * Primes the cache with the given value(s), if you have duplicate keys, the last one counts (includes [prime] with [R])
      */
     @JvmName("primeError")
-    fun prime(vararg pairs: Pair<K, Throwable>) {
+    public fun prime(vararg pairs: Pair<K, Throwable>) {
         pairs.forEach { pair ->
             cachePrimes[pair.first] = ExecutionResult.Failure(pair.second)
         }
@@ -51,14 +51,14 @@ abstract class BaseDataLoaderDSL<K, R, O : DataLoaderOptionsDSL<K, R>> {
     /**
      * The statistics collector (default: [SimpleStatisticsCollector]); [factory] is called once per [DataLoader]
      */
-    fun statisticsCollector(factory: () -> StatisticsCollector) {
+    public fun statisticsCollector(factory: () -> StatisticsCollector) {
         statisticsCollectorFactory = factory
     }
 
     internal fun O.applyConfiguration(): O = apply { optionsBlocks.forEach { it() } }
 }
 
-class DataLoaderDSL<K, R>(
+public class DataLoaderDSL<K, R> internal constructor(
     private val batchLoader: BatchLoader<K, R>
 ) : BaseDataLoaderDSL<K, R, DataLoaderOptionsDSL<K, R>>() {
 
@@ -70,7 +70,7 @@ class DataLoaderDSL<K, R>(
     )
 }
 
-class TimedDataLoaderDSL<K, R>(
+public class TimedDataLoaderDSL<K, R> internal constructor(
     private val batchLoader: BatchLoader<K, R>,
     private val parent: Job?,
 ) : BaseDataLoaderDSL<K, R, TimedDataLoaderOptionsDSL<K, R>>() {
@@ -85,14 +85,14 @@ class TimedDataLoaderDSL<K, R>(
 }
 
 
-suspend fun <K, R> dataLoader(
+public suspend fun <K, R> dataLoader(
     batchLoader: BatchLoader<K, R>,
     block: (DataLoaderDSL<K, R>.() -> Unit)? = null
 ): DataLoader<K, R> {
     return dataLoaderFactory(batchLoader, block).constructNew()
 }
 
-fun <K, R> dataLoaderFactory(
+public fun <K, R> dataLoaderFactory(
     batchLoader: BatchLoader<K, R>,
     block: (DataLoaderDSL<K, R>.() -> Unit)? = null
 ): DataLoaderFactory<K, R> {
@@ -105,7 +105,7 @@ fun <K, R> dataLoaderFactory(
  * Creates a [DataLoader] that dispatches on its own, see [TimedDataLoaderOptionsDSL];
  * call [TimedAutoDispatcherImpl.cancel] (or cancel [parent]) when it is not needed anymore.
  */
-suspend fun <K, R> timedDataLoader(
+public suspend fun <K, R> timedDataLoader(
     batchLoader: BatchLoader<K, R>,
     parent: Job? = null,
     block: (TimedDataLoaderDSL<K, R>.() -> Unit)? = null
@@ -116,7 +116,7 @@ suspend fun <K, R> timedDataLoader(
 /**
  * Creates a factory for [timedDataLoader]s; every loader it constructs has [parent] as parent job.
  */
-fun <K, R> timedDataLoaderFactory(
+public fun <K, R> timedDataLoaderFactory(
     batchLoader: BatchLoader<K, R>,
     parent: Job? = null,
     block: (TimedDataLoaderDSL<K, R>.() -> Unit)? = null

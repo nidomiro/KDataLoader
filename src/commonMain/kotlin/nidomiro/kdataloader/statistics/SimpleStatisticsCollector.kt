@@ -6,7 +6,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * [StatisticsCollector] that keeps the counters in memory; every access holds a [Mutex].
  */
-class SimpleStatisticsCollector : StatisticsCollector {
+public class SimpleStatisticsCollector : StatisticsCollector {
 
     private val mutex = Mutex()
 

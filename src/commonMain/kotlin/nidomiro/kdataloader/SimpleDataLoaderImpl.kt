@@ -2,20 +2,21 @@ package nidomiro.kdataloader
 
 import kotlinx.coroutines.*
 import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
+import nidomiro.kdataloader.statistics.DataLoaderStatistics
 import nidomiro.kdataloader.statistics.StatisticsCollector
 
-open class SimpleDataLoaderImpl<K, R>(
+public open class SimpleDataLoaderImpl<K, R>(
     override val options: DataLoaderOptions<K, R>,
     private val statisticsCollector: StatisticsCollector,
     private val batchLoader: BatchLoader<K, R>
 ) : DataLoader<K, R> {
-    constructor(options: DataLoaderOptions<K, R>, batchLoader: BatchLoader<K, R>) : this(
+    public constructor(options: DataLoaderOptions<K, R>, batchLoader: BatchLoader<K, R>) : this(
         options,
         SimpleStatisticsCollector(),
         batchLoader
     )
 
-    constructor(batchLoader: BatchLoader<K, R>) : this(DataLoaderOptions(), batchLoader)
+    public constructor(batchLoader: BatchLoader<K, R>) : this(DataLoaderOptions(), batchLoader)
 
     private val queue: LoaderQueue<K, R> = DefaultLoaderQueueImpl()
 
@@ -187,7 +188,7 @@ open class SimpleDataLoaderImpl<K, R>(
         }
     }
 
-    override suspend fun createStatisticsSnapshot() = statisticsCollector.createStatisticsSnapshot()
+    override suspend fun createStatisticsSnapshot(): DataLoaderStatistics = statisticsCollector.createStatisticsSnapshot()
 
 }
 

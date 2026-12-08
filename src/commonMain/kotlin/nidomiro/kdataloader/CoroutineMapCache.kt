@@ -7,7 +7,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * [Cache] backed by a map that is only accessed under a [Mutex].
  */
-class CoroutineMapCache<K, V> : Cache<K, V> {
+public class CoroutineMapCache<K, V> : Cache<K, V> {
     private val mutex = Mutex()
     private val cacheMap = mutableMapOf<K, Deferred<V>>()
 
@@ -43,8 +43,9 @@ class CoroutineMapCache<K, V> : Cache<K, V> {
             }
         }
 
-    override suspend fun clear() =
+    override suspend fun clear() {
         mutex.withLock {
             cacheMap.clear()
         }
+    }
 }

@@ -2,7 +2,7 @@ package nidomiro.kdataloader
 
 import kotlinx.coroutines.CompletableDeferred
 
-interface LoaderQueue<K, V> {
+internal interface LoaderQueue<K, V> {
 
     /**
      * Adds an entry and returns the number of entries in the queue afterwards
@@ -19,7 +19,7 @@ interface LoaderQueue<K, V> {
 }
 
 
-data class LoaderQueueEntry<K, V>(
+internal data class LoaderQueueEntry<K, V>(
     val key: K,
     val value: V
 )

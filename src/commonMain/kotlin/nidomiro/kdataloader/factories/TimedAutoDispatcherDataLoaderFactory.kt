@@ -12,7 +12,7 @@ import nidomiro.kdataloader.statistics.StatisticsCollector
  * Creates [TimedAutoDispatcherImpl]s with [parent] as parent job;
  * [optionsFactory] and [statisticsCollectorFactory] are called once per loader.
  */
-class TimedAutoDispatcherDataLoaderFactory<K, R>(
+public class TimedAutoDispatcherDataLoaderFactory<K, R>(
     private val optionsFactory: () -> TimedAutoDispatcherDataLoaderOptions<K, R>,
     cachePrimes: Map<K, ExecutionResult<R>>,
     private val batchLoader: BatchLoader<K, R>,
