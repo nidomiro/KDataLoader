@@ -217,7 +217,66 @@ class TimedAutoDispatcherDataLoaderTest {
     }
 
     @Test
-    fun cache_hits_primes_and_clears_do_not_restart_the_wait() = runTest {
+    fun cache_hits_restart_a_running_wait() = runTest {
+        val batches = mutableListOf<Pair<Long, List<Int>>>()
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(), // waitInterval = 100
+            { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
+            backgroundScope,
+        )
+
+        // new keys 240 ms apart would be dispatched separately; the cache hits in between show that loading goes on
+        val first = dataLoader.loadAsync(1)
+        delay(80)
+        dataLoader.loadAsync(1)
+        delay(80)
+        dataLoader.loadAsync(1)
+        delay(80)
+        val second = dataLoader.loadAsync(2)
+
+        assertThat(listOf(first.await(), second.await()) to batches)
+            .isEqualTo(listOf(1, 2) to listOf(340L to listOf(1, 2)))
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun cache_hits_do_not_postpone_the_dispatch_beyond_maxWaitInterval() = runTest {
+        val batches = mutableListOf<Pair<Long, List<Int>>>()
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(), // waitInterval = 100, maxWaitInterval = 1_000
+            { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
+            backgroundScope,
+        )
+
+        val load = dataLoader.loadAsync(1)
+        // a cache hit every 60 ms until 1_200 ms
+        repeat(20) {
+            delay(60)
+            dataLoader.loadAsync(1)
+        }
+
+        assertThat(load.await() to batches).isEqualTo(1 to listOf(1_000L to listOf(1)))
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun a_cache_hit_without_queued_loads_does_not_dispatch() = runTest {
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(),
+            identityBatchLoader<Int>(),
+            backgroundScope,
+        )
+        dataLoader.loadAsync(1).await()
+
+        val cacheHit = dataLoader.loadAsync(1)
+        delay(1_000)
+
+        assertThat(cacheHit.await() to dataLoader.createStatisticsSnapshot().dispatchMethodCalled).isEqualTo(1 to 1L)
+        dataLoader.cancel()
+    }
+
+    @Test
+    fun primes_and_clears_do_not_restart_the_wait() = runTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
@@ -226,11 +285,10 @@ class TimedAutoDispatcherDataLoaderTest {
 
         val first = dataLoader.loadAsync(1)
         delay(50)
-        val cacheHit = dataLoader.loadAsync(1)
         dataLoader.prime(2, 2)
         dataLoader.clear(3)
 
-        assertThat(listOf(first.await(), cacheHit.await()) to currentTime).isEqualTo(listOf(1, 1) to 100L)
+        assertThat(first.await() to currentTime).isEqualTo(1 to 100L)
         dataLoader.cancel()
     }
 

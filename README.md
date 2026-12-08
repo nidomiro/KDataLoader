@@ -214,7 +214,7 @@ coroutineScope {
     val dataLoader = timedDataLoader(batchLoader, scope = this) {
         configure {
             // all default-values
-            waitInterval = 100 // dispatch once no new load was queued for 100 ms
+            waitInterval = 100 // dispatch once no load (new key or cache hit) arrived for 100 ms
             maxWaitInterval = 1_000 // but at the latest 1 s after the first queued load; null = no limit
             maxBatchSize = null // dispatch immediately once this many loads are queued; null = no limit
         }
