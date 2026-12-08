@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommits"
+  ],
+  "schedule": ["before 6am"],
+  "minimumReleaseAge": "2 days",
+  "packageRules": [
+    {
+      "description": "Gradle dependencies, plugins and the Gradle wrapper.",
+      "matchManagers": ["gradle", "gradle-wrapper"],
+      "semanticCommitType": "build",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Actions are pinned to full commit SHAs with the version as comment.",
+      "matchManagers": ["github-actions"],
+      "semanticCommitType": "ci",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "Tools from mise.toml, including gregor.",
+      "matchManagers": ["mise"],
+      "semanticCommitType": "build",
+      "semanticCommitScope": "deps"
+    }
+  ]
+}

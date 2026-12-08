@@ -31,7 +31,7 @@ jobs:
               - '!.gitignore'
               - '!.github/CODEOWNERS'
               - '!.github/FUNDING.yml'
-              - '!.github/dependabot.yml'
+              - '!renovate.json'
               - '!.github/workflows/release.yml'
               - '!gregor.toml'
 

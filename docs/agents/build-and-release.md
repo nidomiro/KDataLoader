@@ -6,7 +6,7 @@
 - JVM: toolchain 25, bytecode `jvmTarget` 17. The extra test run `java17` (`jvmJava17Test`) runs the JVM tests on a Java 17 runtime, so the bytecode level cannot rise unnoticed.
 - `explicitApi()` and `abiValidation()` are on; see the public API section in `AGENTS.md`.
 - Plugins (versions in `gradle/libs.versions.toml`): Kotlin Multiplatform, `com.vanniktech.maven.publish`, atomicfu (lock-free counters in common code), Spotless.
-- New dependencies and plugins go into `gradle/libs.versions.toml` and are referenced via `libs.…`. Dependabot updates them weekly.
+- New dependencies and plugins go into `gradle/libs.versions.toml` and are referenced via `libs.…`. Renovate (`renovate.json`) updates them, the Gradle wrapper, the actions and the `mise.toml` tools daily, once a release is at least 2 days old.
 
 ## CI (`.github/workflows/ci.yml`)
 
