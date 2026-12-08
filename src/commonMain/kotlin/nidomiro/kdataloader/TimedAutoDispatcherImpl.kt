@@ -19,6 +19,7 @@ public class TimedAutoDispatcherImpl<K, R>(
 
     private sealed interface Signal {
         data object LoadQueued : Signal
+        data object CacheHit : Signal
         data object BatchFull : Signal
         class Elapsed(val generation: Int) : Signal
     }
@@ -54,6 +55,16 @@ public class TimedAutoDispatcherImpl<K, R>(
                         false
                     }
 
+                    // A cache hit shows that the callers are still loading: it keeps a running wait going, but starts
+                    // none (nothing is queued) and leaves maxWaitInterval alone, so hits cannot postpone a dispatch forever
+                    Signal.CacheHit -> {
+                        waitTimer?.let {
+                            it.cancel()
+                            waitTimer = elapseAfter(options.waitInterval)
+                        }
+                        false
+                    }
+
                     Signal.BatchFull -> true
                     is Signal.Elapsed -> signal.generation == generation
                 }
@@ -86,6 +97,10 @@ public class TimedAutoDispatcherImpl<K, R>(
     override fun onLoadQueued(pendingLoads: Int) {
         // == instead of >=: the count passes maxBatchSize once per dispatch, so it triggers exactly one dispatch
         signals.trySend(if (pendingLoads == options.maxBatchSize) Signal.BatchFull else Signal.LoadQueued)
+    }
+
+    override fun onCacheHit() {
+        signals.trySend(Signal.CacheHit)
     }
 
     override suspend fun loadAsync(key: K): Deferred<R> {

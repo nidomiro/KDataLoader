@@ -46,11 +46,14 @@ public open class SimpleDataLoaderImpl<K, R>(
         }
 
         // Outside of the cache lock: the batch loader may touch the cache (e.g. clear on failure).
-        pendingLoads?.let { queued ->
+        val queued = pendingLoads
+        if (queued != null) {
             onLoadQueued(queued)
             if (options.batchMode == BatchMode.LoadImmediately) {
                 dispatch()
             }
+        } else if (options.cache != null) {
+            onCacheHit()
         }
         return deferred
     }
@@ -60,6 +63,11 @@ public open class SimpleDataLoaderImpl<K, R>(
      * [pendingLoads] is the number of queued loads, including this one.
      */
     internal open fun onLoadQueued(pendingLoads: Int) {}
+
+    /**
+     * Called after a load was answered from the cache, i.e. nothing was queued.
+     */
+    internal open fun onCacheHit() {}
 
     override suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>> {
         statisticsCollector.incLoadManyAsyncMethodCalled()

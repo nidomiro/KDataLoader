@@ -5,7 +5,8 @@ internal const val DEFAULT_MAX_WAIT_INTERVAL = 1_000L
 
 public class TimedAutoDispatcherDataLoaderOptions<K, R>(
     /**
-     * Dispatches once no new load was queued for this many milliseconds
+     * Dispatches once no load arrived for this many milliseconds: a load of a new key starts or restarts the wait,
+     * a cache hit restarts a running wait (the callers are still loading) but starts none
      */
     public val waitInterval: Long = DEFAULT_WAIT_INTERVAL,
     cache: Cache<K, R>? = CoroutineMapCache(),
@@ -13,7 +14,7 @@ public class TimedAutoDispatcherDataLoaderOptions<K, R>(
     batchMode: BatchMode = BatchMode.LoadInBatch(),
     /**
      * Dispatches at the latest this many milliseconds after the first load queued since the last dispatch,
-     * even if new loads keep restarting [waitInterval]; `null` waits for [waitInterval] only
+     * even if new loads or cache hits keep restarting [waitInterval]; `null` waits for [waitInterval] only
      */
     public val maxWaitInterval: Long? = DEFAULT_MAX_WAIT_INTERVAL,
     /**
