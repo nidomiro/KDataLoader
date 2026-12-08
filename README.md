@@ -173,6 +173,24 @@ println("2 -> ${value2.await()}") // loaded via BatchLoader
 `dataLoaderFactory(batchLoader) { … }` takes the same block and creates independent `DataLoader`s via `constructNew()`, e.g. one per request.
 Each `DataLoader` gets its own cache, unless `implementation { … }` returns the same instance every time.
 
+```kotlin
+// once, e.g. at application start
+val loaderFactory = dataLoaderFactory(batchLoader) {
+    configure {
+        batchMode = BatchMode.LoadInBatch(batchSize = 100)
+    }
+    prime(1 to 1) // every DataLoader starts with this entry
+}
+
+// per request: a fresh DataLoader, so cached values never leak into other requests
+suspend fun handleRequest(ids: List<Int>): List<Int> {
+    val dataLoader = loaderFactory.constructNew()
+    val values = dataLoader.loadManyAsync(*ids.toTypedArray())
+    dataLoader.dispatch()
+    return values.await()
+}
+```
+
 ### Dispatching automatically
 
 `timedDataLoader` creates a `DataLoader` that dispatches on its own:
@@ -191,7 +209,25 @@ val value = dataLoader.loadAsync(1).await() // no dispatch() needed
 dataLoader.cancel() // or cancel the parent job
 ```
 
-`timedDataLoaderFactory(batchLoader, parent) { … }` is the matching factory.
+`timedDataLoaderFactory(batchLoader, parent) { … }` is the matching factory; every `DataLoader` it constructs has `parent` as parent job:
+
+```kotlin
+val applicationJob = SupervisorJob()
+val timedLoaderFactory = timedDataLoaderFactory(batchLoader, parent = applicationJob) {
+    configure { waitInterval = 10 }
+}
+
+suspend fun handleRequest(id: Int): Int {
+    val dataLoader = timedLoaderFactory.constructNew()
+    try {
+        return dataLoader.loadAsync(id).await() // no dispatch() needed
+    } finally {
+        dataLoader.cancel()
+    }
+}
+
+applicationJob.cancel() // on shutdown: cancels every DataLoader that is still active
+```
 
 
 ## Versioning
