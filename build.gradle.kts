@@ -21,6 +21,10 @@ kotlin {
     jvmToolchain(25)
 
     jvm {
+        // Built with JDK 25, but consumable from Java 17 (the oldest LTS that is still widely used)
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
         testRuns["test"].executionTask.configure {
             useJUnitPlatform()
         }
@@ -74,7 +78,8 @@ kotlin {
 
         commonMain {
             dependencies {
-                implementation(libs.kotlinx.coroutines.core)
+                // api: Deferred and CoroutineScope are part of the public API
+                api(libs.kotlinx.coroutines.core)
             }
         }
         commonTest {
