@@ -17,7 +17,7 @@
 
 ## Release (`.github/workflows/release.yml`)
 
-- [gregor](https://github.com/nidomiro/gregor) with `gregor.toml`, run manually (`workflow_dispatch`, input `channel`: stable/rc/beta/alpha) on `main` or a `hotfix/*` branch:
+- [gregor](https://github.com/nidomiro/gregor) with `gregor.toml`, run manually (`workflow_dispatch`, inputs `channel`: stable/rc/beta/alpha and optional `release-as`: an exact `major.minor.patch`, e.g. `1.0.0`) on `main` or a `hotfix/*` branch:
   1. `plan` computes the version and release notes from Conventional Commits and shows them with the file diffs in the job summary.
   2. `release` waits for approval (environment `release`), commits the version bump, tags `vX.Y.Z`, pushes both atomically with the deploy key (`RELEASE_DEPLOY_KEY`) and creates the GitHub release. Re-running a failed run finishes an interrupted release.
   3. `publish` checks the tag and publishes it to Maven Central from one macOS job (`check publishToMavenCentral`). If it fails, re-run the failed job: the tag and release already exist.

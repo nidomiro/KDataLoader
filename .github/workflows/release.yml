@@ -25,6 +25,10 @@ on:
           - beta
           - alpha
         default: stable
+      release-as:
+        description: "Release exactly this major.minor.patch version (optional, e.g. 1.0.0)"
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -51,10 +55,11 @@ jobs:
           persist-credentials: false
 
       - id: plan
-        uses: nidomiro/gregor@b3eb7fa231038c6a93b7f222d588ec471c849e86 # v0.1.0
+        uses: nidomiro/gregor@a26b6e6176d31e05ecc698829bdbf429f2213ac3 # v0.2.0
         with:
           command: plan
           channel: ${{ inputs.channel }}
+          release-as: ${{ inputs.release-as }}
 
   release:
     name: Release
@@ -83,10 +88,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - id: release
-        uses: nidomiro/gregor@b3eb7fa231038c6a93b7f222d588ec471c849e86 # v0.1.0
+        uses: nidomiro/gregor@a26b6e6176d31e05ecc698829bdbf429f2213ac3 # v0.2.0
         with:
           command: release
           channel: ${{ inputs.channel }}
+          release-as: ${{ inputs.release-as }}
           expect-version: ${{ needs.plan.outputs.version }}
           expect-sha: ${{ needs.plan.outputs.sha }}
 
