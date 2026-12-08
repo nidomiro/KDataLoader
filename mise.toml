@@ -1,4 +1,5 @@
 [tools]
 java = "temurin-25"
 node = "lts"
-"npm:release-please" = "17"
+# Release tool; the release workflow uses the gregor GitHub Action instead.
+"github:nidomiro/gregor" = "0.1.0"

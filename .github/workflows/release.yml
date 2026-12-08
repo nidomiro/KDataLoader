@@ -1,75 +1,108 @@
 name: Release
 
-# Two stages, merging the release PR is the approval step:
-#  1. Manual run (workflow_dispatch): open/update the release PR (version bump + CHANGELOG.md from
-#     Conventional Commits). Inputs only apply here.
-#  2. Merge the release PR: the push to main publishes exactly that commit to Maven Central, then creates
-#     the tag and GitHub release (notes = CHANGELOG entry). If check/publish fails nothing is tagged and
-#     the PR keeps the label "autorelease: pending"; re-run the failed run, or start a manual run, which
-#     publishes the pending release before opening the next release PR (release-please refuses to open
-#     a new release PR while a merged one is untagged).
+# Manual run (Actions → Release → Run workflow) on `main` or a `hotfix/*` branch:
+#  1. plan:    gregor computes the next version and release notes from Conventional Commits and shows
+#              them, with the file diffs, in the job summary. Nothing to release → nothing else runs.
+#  2. release: waits for approval (environment `release`), then commits the version bump
+#              (build.gradle.kts, README.md for stable releases), tags `vX.Y.Z`, pushes both atomically and
+#              creates the GitHub release. It aborts unless the branch is still at the planned commit and the
+#              version is still the planned one. Re-running a failed run finishes an interrupted release.
+#  3. publish: checks and publishes the tagged commit to Maven Central, only if a release was created.
 # Publishing runs in one macOS job: Apple targets only build there, check and publish share the Gradle
 # caches, and Central Portal expects all artifacts of a version in one deployment.
+#
+# Setup: environment `release` with required reviewers; secret `RELEASE_DEPLOY_KEY` (in that environment):
+# private key of a deploy key with write access that may bypass the protection of `main`.
 on:
-  # Prepare a release: open/update the release PR (version bump + CHANGELOG.md).
   workflow_dispatch:
     inputs:
-      bump:
-        description: "Version bump for the next release PR (auto = derived from Conventional Commits)"
+      channel:
+        description: "Release channel (stable = final release)"
         type: choice
         options:
-          - auto
-          - patch
-          - minor
-          - major
-        default: auto
-      prerelease:
-        description: "Pre-release type for the next release PR (none = final release)"
-        type: choice
-        options:
-          - none
-          - alpha
-          - beta
+          - stable
           - rc
-        default: none
-  # Publish a release: runs when the release PR is merged.
-  push:
-    branches: [main]
+          - beta
+          - alpha
+        default: stable
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  detect:
-    name: Find pending release
+  plan:
+    name: Plan release
+    # Must match `release.branches` in gregor.toml.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/hotfix/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
-      sha: ${{ steps.pending.outputs.sha }}
-    steps:
-      - id: pending
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # merge commit of the release PR that is merged but not yet tagged (label "autorelease: pending")
-          sha=$(gh pr list --repo "${{ github.repository }}" --state merged --label "autorelease: pending" \
-            --base "${{ github.ref_name }}" --json mergeCommit --jq '.[0].mergeCommit.oid // empty')
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-
-  publish:
-    name: Publish release
-    needs: detect
-    if: ${{ needs.detect.outputs.sha != '' }}
-    runs-on: macos-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
+      release_planned: ${{ steps.plan.outputs.release_planned }}
+      version: ${{ steps.plan.outputs.version }}
+      sha: ${{ steps.plan.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.detect.outputs.sha }}
+          fetch-depth: 0 # gregor needs the full history and all tags
+          persist-credentials: false
+
+      - id: plan
+        uses: nidomiro/gregor@b3eb7fa231038c6a93b7f222d588ec471c849e86 # v0.1.0
+        with:
+          command: plan
+          channel: ${{ inputs.channel }}
+
+  release:
+    name: Release
+    needs: plan
+    if: needs.plan.outputs.release_planned == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # GitHub release
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      # The branch, not the planned sha: gregor commits onto it and refuses a detached HEAD.
+      # The deploy key pushes the release commit and tag past the branch protection.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+
+      - name: Configure the git identity of the release commit and tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - id: release
+        uses: nidomiro/gregor@b3eb7fa231038c6a93b7f222d588ec471c849e86 # v0.1.0
+        with:
+          command: release
+          channel: ${{ inputs.channel }}
+          expect-version: ${{ needs.plan.outputs.version }}
+          expect-sha: ${{ needs.plan.outputs.sha }}
+
+  publish:
+    name: Publish to Maven Central
+    needs: release
+    # `false` when there was nothing to do, e.g. a re-run of an already published release.
+    if: needs.release.outputs.release_created == 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          persist-credentials: false
 
       - name: Set up tools (mise)
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
@@ -87,68 +120,3 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_SECRET_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
           SIGNING_KEY_ID: ${{ secrets.SIGNING_KEY_ID }}
-
-      - name: Create tag and GitHub release
-        run: release-please github-release --token "$GH_TOKEN" --repo-url "${{ github.repository }}"
-
-  prepare:
-    name: Open release PR
-    needs: [detect, publish]
-    # after a pending release was published (or there was none)
-    if: ${{ always() && github.event_name == 'workflow_dispatch' && needs.detect.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.publish.result) }}
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up tools (mise)
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5
-
-      # release-please ignores CLI flags like --versioning-strategy/--prerelease-type when a config file is used,
-      # so the version is computed here and forced with --release-as.
-      - name: Compute release version
-        id: version
-        # no `if`: on a pre-release manifest release-please alone would keep the suffix (0.6.0-alpha.2 -> 0.6.1-alpha.2)
-        env:
-          BUMP: ${{ inputs.bump }}
-          PRERELEASE: ${{ inputs.prerelease }}
-        run: |
-          current=$(jq -r '."."' .release-please-manifest.json)   # e.g. 0.5.2 or 0.6.0-alpha.1
-          core="${current%%-*}"
-          if [ "$BUMP" = auto ] && [ "$PRERELEASE" = none ] && [ "$current" = "$core" ]; then
-            exit 0   # stable -> stable, fully automatic: release-please derives the version itself
-          fi
-          if [ "$BUMP" = auto ] && [ "$current" != "$core" ]; then
-            base="$core"   # continue or finalize the current pre-release, e.g. 0.6.0-alpha.1 -> 0.6.0-alpha.2 / 0.6.0
-          elif [ "$BUMP" = auto ]; then
-            # let release-please pick the next version from the commits, then add the pre-release suffix
-            title=$(release-please release-pr --dry-run --token "$GH_TOKEN" --repo-url "${{ github.repository }}" \
-              --target-branch "${{ github.ref_name }}" | sed -n 's/^title: .*release //p')
-            base="${title%%-*}"
-            if [ -z "$base" ]; then echo "No releasable commits, nothing to do"; exit 0; fi
-          else
-            IFS=. read -r major minor patch <<< "$core"
-            case "$BUMP" in
-              major) base="$((major + 1)).0.0" ;;
-              minor) base="$major.$((minor + 1)).0" ;;
-              patch) base="$major.$minor.$((patch + 1))" ;;
-            esac
-          fi
-          version="$base"
-          if [ "$PRERELEASE" != none ]; then
-            n=1
-            if [[ "$current" =~ ^${base}-${PRERELEASE}\.([0-9]+)$ ]]; then n=$((BASH_REMATCH[1] + 1)); fi
-            version="$base-$PRERELEASE.$n"
-          fi
-          echo "Release version: $version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Open or update release PR
-        env:
-          RELEASE_AS: ${{ steps.version.outputs.version }}
-        run: |
-          release_as=()
-          if [ -n "$RELEASE_AS" ]; then release_as=(--release-as "$RELEASE_AS"); fi
-          release-please release-pr --token "$GH_TOKEN" --repo-url "${{ github.repository }}" \
-            --target-branch "${{ github.ref_name }}" ${release_as[@]+"${release_as[@]}"}

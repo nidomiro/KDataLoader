@@ -69,5 +69,6 @@ Kotlin Multiplatform implementation of [DataLoader](https://github.com/graphql/d
 
 # Commits and releases
 
-- Conventional Commits; release-please derives the version bump and `CHANGELOG.md` from them. `test` and `ci` are hidden in the changelog, so use them only for changes users don't see.
-- Never edit `CHANGELOG.md`, `.release-please-manifest.json` or the version markers (`x-release-please-version` in `build.gradle.kts`, `x-release-please-start-version` blocks in `README.md`) by hand.
+- Conventional Commits; gregor derives the version bump and the release notes (GitHub releases) from them. `test` and `ci` are hidden in the release notes, so use them only for changes users don't see. A `!` in the PR title marks a breaking change; with squash merges the PR description becomes the commit body.
+- Hand-written release notes: an empty commit (or squash-merged PR) titled `release-note: <title>` with the note as body.
+- Never edit `CHANGELOG.md` or the version markers (`// gregor:version` in `build.gradle.kts`, `gregor:start`/`gregor:end` blocks in `README.md`) by hand.

@@ -1,5 +1,7 @@
 # Changelog
 
+Releases after 0.6.0 are documented in the [GitHub releases](https://github.com/nidomiro/KDataLoader/releases).
+
 ## [0.6.0](https://github.com/nidomiro/KDataLoader/compare/v0.6.0-alpha.2...v0.6.0) (2026-12-07)
 
 

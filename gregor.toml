@@ -1,0 +1,46 @@
+# Release configuration for gregor (https://github.com/nidomiro/gregor).
+# Releases run via .github/workflows/release.yml.
+
+[release]
+tag-template         = "v{version}"
+pre-release-channels = ["alpha", "beta", "rc"]
+# Below 1.0.0 a breaking change bumps the minor version.
+breaking-below-1     = "minor"
+
+[[release.branches]]
+pattern = "main"
+
+# Hotfixes of older versions: branch off the release tag, cherry-pick fixes to main.
+[[release.branches]]
+pattern  = "hotfix/*"
+max-bump = "patch"
+
+[commits]
+bump = { feat = "minor", fix = "patch", perf = "patch" }
+
+# Same sections as the former release-please setup; `test` and `ci` stay hidden.
+[changelog]
+sections = [
+  { title = "⚠ Breaking Changes", breaking = true },
+  { title = "Features", types = ["feat"] },
+  { title = "Bug Fixes", types = ["fix"] },
+  { title = "Performance Improvements", types = ["perf"] },
+  { title = "Reverts", types = ["revert"] },
+  { title = "Dependencies", types = ["deps"] },
+  { title = "Build System", types = ["build"] },
+  { title = "Documentation", types = ["docs"] },
+  { title = "Code Refactoring", types = ["refactor"] },
+  { title = "Styles", types = ["style"] },
+  { title = "Miscellaneous Chores", types = ["chore"] },
+]
+
+# `version = "…" // gregor:version`
+[[files]]
+path = "build.gradle.kts"
+kind = "markers"
+
+# Install snippets between <!-- gregor:start --> and <!-- gregor:end -->: stable versions only.
+[[files]]
+path     = "README.md"
+kind     = "markers"
+channels = ["stable"]

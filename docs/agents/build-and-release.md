@@ -17,8 +17,11 @@
 
 ## Release (`.github/workflows/release.yml`)
 
-- release-please (CLI from `mise.toml`) with `release-please-config.json`:
-  1. A manual `workflow_dispatch` run opens or updates the release PR (version bump and `CHANGELOG.md`).
-  2. Merging that PR publishes the merge commit to Maven Central from one macOS job (`check publishToMavenCentral`), then tags `vX.Y.Z` and creates the GitHub release.
-- release-please updates the version in `build.gradle.kts` and `README.md` via the `x-release-please-*` markers.
+- [gregor](https://github.com/nidomiro/gregor) with `gregor.toml`, run manually (`workflow_dispatch`, input `channel`: stable/rc/beta/alpha) on `main` or a `hotfix/*` branch:
+  1. `plan` computes the version and release notes from Conventional Commits and shows them with the file diffs in the job summary.
+  2. `release` waits for approval (environment `release`), commits the version bump, tags `vX.Y.Z`, pushes both atomically with the deploy key (`RELEASE_DEPLOY_KEY`) and creates the GitHub release. Re-running a failed run finishes an interrupted release.
+  3. `publish` checks the tag and publishes it to Maven Central from one macOS job (`check publishToMavenCentral`). If it fails, re-run the failed job: the tag and release already exist.
+- Release notes live in the GitHub releases (`CHANGELOG.md` is frozen at 0.6.0); `gregor changelog --all` renders the whole history. Pre-release notes are folded into the stable release.
+- gregor updates the version in `build.gradle.kts` (`// gregor:version`) and, for stable releases only, the `<!-- gregor:start -->`/`<!-- gregor:end -->` blocks in `README.md`.
+- Hotfix of an older version: branch `hotfix/X.Y` off the release tag, commit the fix, release from that branch (patch bumps only), cherry-pick the fix to `main` (never the release commit).
 - Signing and Central credentials come from Gradle properties / `ORG_GRADLE_PROJECT_*` env vars. Without a signing key nothing is signed, which is fine for `publishToMavenLocal`.

@@ -33,8 +33,7 @@ jobs:
               - '!.github/FUNDING.yml'
               - '!.github/dependabot.yml'
               - '!.github/workflows/release.yml'
-              - '!release-please-config.json'
-              - '!.release-please-manifest.json'
+              - '!gregor.toml'
 
   # Skipped (not removed) without lib changes: a skipped job satisfies the required "Test the Application" check,
   # a workflow filtered out via on.*.paths would leave it pending and block the merge

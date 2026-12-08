@@ -115,7 +115,7 @@ Since all calls of `dataLoader.loadAsync()` with the same id share one load, no 
 
 ### Gradle
 
-<!-- x-release-please-start-version -->
+<!-- gregor:start -->
 ```kotlin
 repositories {
     mavenCentral()
@@ -129,14 +129,14 @@ kotlin {
     }
 }
 ```
-<!-- x-release-please-end -->
+<!-- gregor:end -->
 
 Gradle picks the matching platform artifact on its own, also in single-platform projects: a JVM-only project uses `de.nidomiro:KDataLoader` as well (in its `dependencies { }` block).
 Build tools without Gradle module metadata, like Maven, need the platform artifact, e.g. `de.nidomiro:KDataLoader-jvm`.
 
 ### Maven
  
-<!-- x-release-please-start-version -->
+<!-- gregor:start -->
 ```xml
 <dependency>
     <groupId>de.nidomiro</groupId>
@@ -144,7 +144,7 @@ Build tools without Gradle module metadata, like Maven, need the platform artifa
     <version>0.6.0</version>
 </dependency>
 ```
-<!-- x-release-please-end -->
+<!-- gregor:end -->
 
 ## Usage
 
