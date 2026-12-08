@@ -8,7 +8,8 @@
       "bump-minor-pre-major": true,
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        "build.gradle.kts"
+        "build.gradle.kts",
+        "README.md"
       ],
       "changelog-sections": [
         {

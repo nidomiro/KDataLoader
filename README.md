@@ -103,6 +103,7 @@ Since all calls of `dataLoader.loadAsync()` with the same id share one load, no 
 ### Kotlin Multiplatform Project
 Currently, only `jvm` and `js` is supported.
 
+<!-- x-release-please-start-version -->
 ```kotlin
 repositories {
     mavenCentral()
@@ -112,12 +113,13 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation("de.nidomiro:KDataLoader:0.5.1")
+                implementation("de.nidomiro:KDataLoader:0.6.0")
             }
         }
     }
 }
 ```
+<!-- x-release-please-end -->
 
 For JVM-only or js only use the following instead of `de.nidomiro:KDataLoader`:
 * JVM: `de.nidomiro:KDataLoader-jvm`
@@ -125,13 +127,15 @@ For JVM-only or js only use the following instead of `de.nidomiro:KDataLoader`:
 
 ### Maven
  
+<!-- x-release-please-start-version -->
 ```xml
 <dependency>
     <groupId>de.nidomiro</groupId>
     <artifactId>KDataLoader-jvm</artifactId>
-    <version>0.5.1</version>
+    <version>0.6.0</version>
 </dependency>
 ```
+<!-- x-release-please-end -->
 
 ## Usage
 
