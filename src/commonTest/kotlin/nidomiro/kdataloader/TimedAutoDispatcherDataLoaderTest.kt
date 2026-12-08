@@ -11,7 +11,7 @@ import nidomiro.kdataloader.statistics.DataLoaderStatistics
 import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import kotlin.test.Test
 
-// Virtual time (runTest + the test dispatcher passed to the loader): delays are exact and independent of the
+// Virtual time (runTest + backgroundScope, which runs on the test scheduler): delays are exact and independent of the
 // machine's speed; the default waitInterval is 100 ms.
 @OptIn(ExperimentalCoroutinesApi::class) // currentTime
 class TimedAutoDispatcherDataLoaderTest {
@@ -21,8 +21,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         val deferredOne = dataLoader.loadAsync(1)
@@ -38,8 +37,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         // every load within the wait interval restarts it, so all four are dispatched 100 ms after the last one
@@ -63,8 +61,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
-            Job(),
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         val res = dataLoader.loadAsync(25)
@@ -82,15 +79,14 @@ class TimedAutoDispatcherDataLoaderTest {
     }
 
     @Test
-    fun loadAsync_after_parent_cancellation_fails_fast_instead_of_hanging() = runTest {
-        val parent = Job()
+    fun loadAsync_after_scope_cancellation_fails_fast_instead_of_hanging() = runTest {
+        val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
-            parent,
-            StandardTestDispatcher(testScheduler),
+            scope,
         )
-        parent.cancel()
+        scope.cancel()
         testScheduler.runCurrent()
 
         val result = runCatching { withTimeout(1_000) { dataLoader.loadAsync(1) } }
@@ -106,8 +102,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
         dataLoader.cancel()
 
@@ -124,8 +119,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(cacheExceptions = false),
             identityBatchLoaderThatThrowsOnOddNumber(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
         val deferred = dataLoader.loadAsync(1)
 
@@ -140,8 +134,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(cacheExceptions = false),
             identityBatchLoaderThatFailsCompletely(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
         val deferred = dataLoader.loadAsync(1)
         deferred.join()
@@ -160,8 +153,7 @@ class TimedAutoDispatcherDataLoaderTest {
                 delay(200)
                 ids.map { ExecutionResult.Success(it) }
             },
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         val first = dataLoader.loadAsync(1)
@@ -178,8 +170,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(), // waitInterval = 100, maxWaitInterval = 1_000
             { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         // a load every 60 ms keeps restarting the wait interval
@@ -197,8 +188,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(maxWaitInterval = null),
             { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         val loads = (0 until 25).map { key -> dataLoader.loadAsync(key).also { delay(60) } }
@@ -214,8 +204,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(maxBatchSize = 3),
             { ids -> batches += currentTime to ids; ids.map { ExecutionResult.Success(it) } },
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         (1..3).map { dataLoader.loadAsync(it) }.awaitAll()
@@ -232,8 +221,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         val first = dataLoader.loadAsync(1)
@@ -251,8 +239,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoaderThatThrowsOnOddNumber(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
         )
 
         val results = listOf(dataLoader.loadAsync(1), dataLoader.loadAsync(2)).map { deferred ->
@@ -269,8 +256,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
             TimedAutoDispatcherDataLoaderOptions(),
             identityBatchLoader<Int>(),
-            null,
-            StandardTestDispatcher(testScheduler),
+            backgroundScope,
             statisticsCollector,
         )
 
@@ -302,6 +288,21 @@ class TimedAutoDispatcherDataLoaderTest {
                 "maxBatchSize must be greater than 0 or null, was 0",
             )
         )
+    }
+
+    @Test
+    fun cancel_stops_only_the_loader_and_leaves_the_scope_running() = runTest {
+        val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+        val dataLoader = TimedAutoDispatcherImpl<Int, Int>(
+            TimedAutoDispatcherDataLoaderOptions(),
+            identityBatchLoader<Int>(),
+            scope,
+        )
+
+        dataLoader.cancel()
+
+        assertThat(scope.isActive).isTrue()
+        scope.cancel()
     }
 
 }
