@@ -30,6 +30,14 @@ kotlin {
         testRuns["test"].executionTask.configure {
             useJUnitPlatform()
         }
+        // The same tests on the oldest runtime the bytecode supports (jvmTarget), so it cannot rise unnoticed;
+        // part of `check` via `allTests`
+        testRuns.create("java17") {
+            executionTask.configure {
+                useJUnitPlatform()
+                javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+            }
+        }
     }
 
     js {
