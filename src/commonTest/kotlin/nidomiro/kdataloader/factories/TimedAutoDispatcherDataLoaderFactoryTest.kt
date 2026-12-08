@@ -3,16 +3,45 @@ package nidomiro.kdataloader.factories
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import nidomiro.kdataloader.ExecutionResult
 import nidomiro.kdataloader.TimedAutoDispatcherDataLoaderOptions
 import nidomiro.kdataloader.identityBatchLoader
 import kotlin.test.Test
 
 class TimedAutoDispatcherDataLoaderFactoryTest {
+
+    // The per-request pattern of the README: a loader in the request's coroutineScope, cancelled in finally
+    @OptIn(ExperimentalCoroutinesApi::class) // currentTime
+    @Test
+    fun a_request_scope_returns_once_its_loader_is_cancelled() = runTest {
+        val factory = TimedAutoDispatcherDataLoaderFactory(
+            { TimedAutoDispatcherDataLoaderOptions<Int, Int>() },
+            emptyMap(),
+            identityBatchLoader(),
+        )
+
+        // virtual time: a request that never returns fails with a timeout instead of hanging the test
+        val value = withTimeout(10_000) {
+            coroutineScope {
+                val dataLoader = factory.constructNew(this)
+                try {
+                    dataLoader.loadAsync(1).await()
+                } finally {
+                    dataLoader.cancel()
+                }
+            }
+        }
+
+        assertThat(value to currentTime).isEqualTo(1 to 100L)
+    }
 
     @Test
     fun constructNew_calls_the_options_factory_once_per_loader() = runTest {
