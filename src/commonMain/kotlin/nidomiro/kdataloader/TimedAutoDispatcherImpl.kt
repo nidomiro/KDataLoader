@@ -4,28 +4,18 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.*
 import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import nidomiro.kdataloader.statistics.StatisticsCollector
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * A [DataLoader] that dispatches on its own, see [TimedAutoDispatcherDataLoaderOptions] for when.
- * Call [cancel] (or cancel `parent`) when it is not needed anymore.
+ * Its timers and dispatches run in [scope] (its job and dispatcher): cancelling [scope] cancels the loader,
+ * [cancel] stops only the loader. In tests, pass `backgroundScope` of `runTest` to run on virtual time.
  */
-public class TimedAutoDispatcherImpl<K, R> internal constructor(
+public class TimedAutoDispatcherImpl<K, R>(
     override val options: TimedAutoDispatcherDataLoaderOptions<K, R>,
     batchLoader: BatchLoader<K, R>,
-    parent: Job?,
-    // Runs the timers and dispatches; tests pass a TestDispatcher to use virtual time
-    dispatcher: CoroutineContext,
+    scope: CoroutineScope,
     statisticsCollector: StatisticsCollector = SimpleStatisticsCollector(),
-) : SimpleDataLoaderImpl<K, R>(options, statisticsCollector, batchLoader), CoroutineScope {
-
-    public constructor(
-        options: TimedAutoDispatcherDataLoaderOptions<K, R>,
-        batchLoader: BatchLoader<K, R>,
-        parent: Job? = null,
-        statisticsCollector: StatisticsCollector = SimpleStatisticsCollector(),
-    ) : this(options, batchLoader, parent, EmptyCoroutineContext, statisticsCollector)
+) : SimpleDataLoaderImpl<K, R>(options, statisticsCollector, batchLoader) {
 
     private sealed interface Signal {
         data object LoadQueued : Signal
@@ -35,11 +25,12 @@ public class TimedAutoDispatcherImpl<K, R> internal constructor(
 
     // Unlimited + trySend: signalling never suspends, so a cancelled loader can neither hang nor throw here
     private val signals = Channel<Signal>(Channel.UNLIMITED)
-    override val coroutineContext: CoroutineContext = Job(parent)
+    // Child of the scope's job: cancelling the scope cancels the loader, cancel() leaves the scope running
+    private val job = Job(scope.coroutineContext[Job])
 
     init {
-        val scope = CoroutineScope(coroutineContext + dispatcher)
-        scope.launch {
+        val loaderScope = CoroutineScope(scope.coroutineContext + job)
+        loaderScope.launch {
             // All timer state lives in this loop; the timers only send signals back to it.
             // Every dispatch starts a new generation, so a timer of an earlier generation cannot dispatch again.
             var generation = 0
@@ -73,7 +64,7 @@ public class TimedAutoDispatcherImpl<K, R> internal constructor(
                     waitTimer = null
                     maxWaitTimer = null
                     // Outside of this loop: a dispatch that already started must run to completion
-                    scope.launch { dispatch() }
+                    loaderScope.launch { dispatch() }
                 }
             }
         }
@@ -83,13 +74,13 @@ public class TimedAutoDispatcherImpl<K, R> internal constructor(
      * Stops the timers and dispatches the loads queued so far; afterwards new loads fail.
      */
     public suspend fun cancel() {
-        coroutineContext.cancel()
+        job.cancel()
         signals.close()
         dispatch()
     }
 
     private fun ensureActive() {
-        check(coroutineContext.isActive) { "TimedAutoDispatcherImpl is cancelled" }
+        check(job.isActive) { "TimedAutoDispatcherImpl is cancelled" }
     }
 
     override fun onLoadQueued(pendingLoads: Int) {

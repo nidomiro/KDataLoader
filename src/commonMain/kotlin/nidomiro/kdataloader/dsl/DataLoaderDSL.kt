@@ -1,6 +1,6 @@
 package nidomiro.kdataloader.dsl
 
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
 import nidomiro.kdataloader.BatchLoader
 import nidomiro.kdataloader.DataLoader
 import nidomiro.kdataloader.ExecutionResult
@@ -72,14 +72,14 @@ public class DataLoaderDSL<K, R> internal constructor(
 
 public class TimedDataLoaderDSL<K, R> internal constructor(
     private val batchLoader: BatchLoader<K, R>,
-    private val parent: Job?,
+    private val scope: CoroutineScope,
 ) : BaseDataLoaderDSL<K, R, TimedDataLoaderOptionsDSL<K, R>>() {
 
     internal fun toDataLoaderFactory() = TimedAutoDispatcherDataLoaderFactory(
         { TimedDataLoaderOptionsDSL<K, R>().applyConfiguration().toTimedAutoDispatcherDataLoaderOptions() },
         cachePrimes.toMap(),
         batchLoader,
-        parent,
+        scope,
         statisticsCollectorFactory,
     )
 }
@@ -102,26 +102,27 @@ public fun <K, R> dataLoaderFactory(
 }
 
 /**
- * Creates a [DataLoader] that dispatches on its own, see [TimedDataLoaderOptionsDSL];
- * call [TimedAutoDispatcherImpl.cancel] (or cancel [parent]) when it is not needed anymore.
+ * Creates a [DataLoader] that dispatches on its own, see [TimedDataLoaderOptionsDSL].
+ * It runs in [scope] (its job and dispatcher) until [scope] or the loader ([TimedAutoDispatcherImpl.cancel]) is
+ * cancelled; in tests, pass `backgroundScope` of `runTest` to run on virtual time.
  */
 public suspend fun <K, R> timedDataLoader(
     batchLoader: BatchLoader<K, R>,
-    parent: Job? = null,
+    scope: CoroutineScope,
     block: (TimedDataLoaderDSL<K, R>.() -> Unit)? = null
 ): TimedAutoDispatcherImpl<K, R> {
-    return timedDataLoaderFactory(batchLoader, parent, block).constructNew()
+    return timedDataLoaderFactory(batchLoader, scope, block).constructNew()
 }
 
 /**
- * Creates a factory for [timedDataLoader]s; every loader it constructs has [parent] as parent job.
+ * Creates a factory for [timedDataLoader]s; every loader it constructs runs in [scope].
  */
 public fun <K, R> timedDataLoaderFactory(
     batchLoader: BatchLoader<K, R>,
-    parent: Job? = null,
+    scope: CoroutineScope,
     block: (TimedDataLoaderDSL<K, R>.() -> Unit)? = null
 ): TimedAutoDispatcherDataLoaderFactory<K, R> {
-    val dataLoaderDSL = TimedDataLoaderDSL(batchLoader, parent)
+    val dataLoaderDSL = TimedDataLoaderDSL(batchLoader, scope)
     block?.let { dataLoaderDSL.apply(it) }
     return dataLoaderDSL.toDataLoaderFactory()
 }

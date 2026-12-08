@@ -206,27 +206,30 @@ suspend fun handleRequest(ids: List<Int>): List<Int> {
 
 ### Dispatching automatically
 
-`timedDataLoader` creates a `DataLoader` that dispatches on its own:
+`timedDataLoader` creates a `DataLoader` that dispatches on its own.
+Its timers and dispatches run in the given `CoroutineScope` (its job and dispatcher):
 
 ```kotlin
-val dataLoader = timedDataLoader(batchLoader, parent = coroutineContext.job) {
-    configure {
-        // all default-values
-        waitInterval = 100 // dispatch once no new load was queued for 100 ms
-        maxWaitInterval = 1_000 // but at the latest 1 s after the first queued load; null = no limit
-        maxBatchSize = null // dispatch immediately once this many loads are queued; null = no limit
+coroutineScope {
+    val dataLoader = timedDataLoader(batchLoader, scope = this) {
+        configure {
+            // all default-values
+            waitInterval = 100 // dispatch once no new load was queued for 100 ms
+            maxWaitInterval = 1_000 // but at the latest 1 s after the first queued load; null = no limit
+            maxBatchSize = null // dispatch immediately once this many loads are queued; null = no limit
+        }
     }
-}
 
-val value = dataLoader.loadAsync(1).await() // no dispatch() needed
-dataLoader.cancel() // or cancel the parent job
+    val value = dataLoader.loadAsync(1).await() // no dispatch() needed
+    dataLoader.cancel() // required: coroutineScope only returns once its children, including the loader, are done
+}
 ```
 
-`timedDataLoaderFactory(batchLoader, parent) { … }` is the matching factory; every `DataLoader` it constructs has `parent` as parent job:
+`timedDataLoaderFactory(batchLoader, scope) { … }` is the matching factory; every `DataLoader` it constructs runs in `scope`:
 
 ```kotlin
-val applicationJob = SupervisorJob()
-val timedLoaderFactory = timedDataLoaderFactory(batchLoader, parent = applicationJob) {
+val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+val timedLoaderFactory = timedDataLoaderFactory(batchLoader, applicationScope) {
     configure { waitInterval = 10 }
 }
 
@@ -239,7 +242,18 @@ suspend fun handleRequest(id: Int): Int {
     }
 }
 
-applicationJob.cancel() // on shutdown: cancels every DataLoader that is still active
+applicationScope.cancel() // on shutdown: cancels every DataLoader that is still active
+```
+
+In tests, pass `backgroundScope` of `runTest`: the loader then runs on virtual time and is cancelled when the test ends.
+
+```kotlin
+@Test
+fun loads_a_value() = runTest {
+    val dataLoader = timedDataLoader(batchLoader, backgroundScope)
+
+    assertEquals(1, dataLoader.loadAsync(1).await()) // waits 100 ms of virtual time
+}
 ```
 
 
