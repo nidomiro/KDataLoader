@@ -3,10 +3,9 @@ package nidomiro.kdataloader.statistics
 import kotlinx.atomicfu.atomic
 
 /**
- * [StatisticsCollector] that keeps the counters in memory, each in an atomic, so counting never suspends and never
- * makes concurrent loads wait for each other.
- * The counters of a snapshot are read one after another: during concurrent loads they may be from slightly different
- * moments.
+ * [StatisticsCollector] that keeps the counters in memory, each in an atomic, so counting never
+ * suspends and never makes concurrent loads wait for each other. The counters of a snapshot are
+ * read one after another: during concurrent loads they may be from slightly different moments.
  */
 public class SimpleStatisticsCollector : StatisticsCollector {
 
@@ -66,6 +65,6 @@ public class SimpleStatisticsCollector : StatisticsCollector {
             primeMethodCalled = primeMethodCalled.value,
             objectsRequested = objectsRequested.value,
             batchCallsExecuted = batchCallsExecuted.value,
-            cacheHitCount = cacheHitCount.value
+            cacheHitCount = cacheHitCount.value,
         )
 }

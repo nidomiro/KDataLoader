@@ -11,15 +11,13 @@ public class CacheDefinitionDSL<K, R> internal constructor() {
      */
     public var enabled: Boolean = true
 
-    /**
-     * Cache Exceptional States?
-     */
+    /** Cache Exceptional States? */
     public var cacheExceptions: Boolean = true
 
     /**
-     * The cache implementation (default: [CoroutineMapCache]).
-     * [factory] is called once per loader, so loaders of one factory only share a cache if [factory] returns the same
-     * instance every time.
+     * The cache implementation (default: [CoroutineMapCache]). [factory] is called once per loader,
+     * so loaders of one factory only share a cache if [factory] returns the same instance every
+     * time.
      */
     public fun implementation(factory: () -> Cache<K, R>) {
         cacheFactory = factory

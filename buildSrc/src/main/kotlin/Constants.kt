@@ -10,17 +10,15 @@ object Constants {
             const val distribution = "repo"
         }
 
-        val developer: Collection<Developer> = listOf(
-            Developer("nidomiro", "Niclas Roßberger")
-        )
-
+        val developer: Collection<Developer> =
+            listOf(
+                Developer("nidomiro", "Niclas Roßberger"),
+            )
     }
-
 }
 
 data class Developer(
     val id: String,
     val name: String? = null,
-    val email: String? = null
+    val email: String? = null,
 )
-
