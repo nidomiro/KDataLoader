@@ -59,10 +59,10 @@ class TimedDataLoaderDSLTest {
     }
 
     @Test
-    fun timedDataLoaderFactory_constructs_loaders_in_the_scope() = runTest {
+    fun timedDataLoaderFactory_constructs_loaders_in_the_given_scope() = runTest {
         val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
-        val factory = timedDataLoaderFactory(identityBatchLoader<Int>(), scope)
-        val dataLoader = factory.constructNew()
+        val factory = timedDataLoaderFactory(identityBatchLoader<Int>())
+        val dataLoader = factory.constructNew(scope)
 
         scope.cancel()
 

@@ -5,7 +5,6 @@ import nidomiro.kdataloader.BatchLoader
 import nidomiro.kdataloader.DataLoader
 import nidomiro.kdataloader.ExecutionResult
 import nidomiro.kdataloader.TimedAutoDispatcherImpl
-import nidomiro.kdataloader.factories.DataLoaderFactory
 import nidomiro.kdataloader.factories.SimpleDataLoaderFactory
 import nidomiro.kdataloader.factories.TimedAutoDispatcherDataLoaderFactory
 import nidomiro.kdataloader.prime
@@ -62,7 +61,7 @@ public class DataLoaderDSL<K, R> internal constructor(
     private val batchLoader: BatchLoader<K, R>
 ) : BaseDataLoaderDSL<K, R, DataLoaderOptionsDSL<K, R>>() {
 
-    internal fun toDataLoaderFactory(): DataLoaderFactory<K, R> = SimpleDataLoaderFactory(
+    internal fun toDataLoaderFactory(): SimpleDataLoaderFactory<K, R> = SimpleDataLoaderFactory(
         { DataLoaderOptionsDSL<K, R>().applyConfiguration().toDataLoaderOptions() },
         cachePrimes.toMap(),
         batchLoader,
@@ -72,14 +71,12 @@ public class DataLoaderDSL<K, R> internal constructor(
 
 public class TimedDataLoaderDSL<K, R> internal constructor(
     private val batchLoader: BatchLoader<K, R>,
-    private val scope: CoroutineScope,
 ) : BaseDataLoaderDSL<K, R, TimedDataLoaderOptionsDSL<K, R>>() {
 
     internal fun toDataLoaderFactory() = TimedAutoDispatcherDataLoaderFactory(
         { TimedDataLoaderOptionsDSL<K, R>().applyConfiguration().toTimedAutoDispatcherDataLoaderOptions() },
         cachePrimes.toMap(),
         batchLoader,
-        scope,
         statisticsCollectorFactory,
     )
 }
@@ -95,7 +92,7 @@ public suspend fun <K, R> dataLoader(
 public fun <K, R> dataLoaderFactory(
     batchLoader: BatchLoader<K, R>,
     block: (DataLoaderDSL<K, R>.() -> Unit)? = null
-): DataLoaderFactory<K, R> {
+): SimpleDataLoaderFactory<K, R> {
     val dataLoaderDSL = DataLoaderDSL(batchLoader)
     block?.let { dataLoaderDSL.apply(it) }
     return dataLoaderDSL.toDataLoaderFactory()
@@ -111,18 +108,18 @@ public suspend fun <K, R> timedDataLoader(
     scope: CoroutineScope,
     block: (TimedDataLoaderDSL<K, R>.() -> Unit)? = null
 ): TimedAutoDispatcherImpl<K, R> {
-    return timedDataLoaderFactory(batchLoader, scope, block).constructNew()
+    return timedDataLoaderFactory(batchLoader, block).constructNew(scope)
 }
 
 /**
- * Creates a factory for [timedDataLoader]s; every loader it constructs runs in [scope].
+ * Creates a factory for [timedDataLoader]s; each loader runs in the scope passed to
+ * [TimedAutoDispatcherDataLoaderFactory.constructNew], e.g. the scope of one request.
  */
 public fun <K, R> timedDataLoaderFactory(
     batchLoader: BatchLoader<K, R>,
-    scope: CoroutineScope,
     block: (TimedDataLoaderDSL<K, R>.() -> Unit)? = null
 ): TimedAutoDispatcherDataLoaderFactory<K, R> {
-    val dataLoaderDSL = TimedDataLoaderDSL(batchLoader, scope)
+    val dataLoaderDSL = TimedDataLoaderDSL(batchLoader)
     block?.let { dataLoaderDSL.apply(it) }
     return dataLoaderDSL.toDataLoaderFactory()
 }

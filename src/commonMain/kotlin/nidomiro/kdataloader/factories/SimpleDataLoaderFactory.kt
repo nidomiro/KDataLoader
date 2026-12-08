@@ -17,6 +17,6 @@ public class SimpleDataLoaderFactory<K, R>(
     private val statisticsCollectorFactory: () -> StatisticsCollector = { SimpleStatisticsCollector() },
 ) : DataLoaderFactory<K, R>(cachePrimes) {
 
-    override suspend fun constructNew(): SimpleDataLoaderImpl<K, R> =
+    public suspend fun constructNew(): SimpleDataLoaderImpl<K, R> =
         SimpleDataLoaderImpl(optionsFactory(), statisticsCollectorFactory(), batchLoader).withPrimes()
 }
