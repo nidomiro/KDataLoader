@@ -94,7 +94,7 @@ In the example above the calls will be:
 By now no call to actually fetch the data has been made.
 The actual fetch happens when you call `dataLoader.dispatch()`.
 In this case the ids 1,2 and 3 will be fetched in one call.
-Since calling `dataLoader.loadAsync()` with the same id will result in the same `Deffered` being returned, no id is fetched more than once.
+Since all calls of `dataLoader.loadAsync()` with the same id share one load, no id is fetched more than once.
 
 
 

@@ -305,4 +305,30 @@ class DataLoaderStatisticsTest {
         )
     }
 
+    @Test
+    fun test_statistics_on_failure_paths() = runBlockingWithTimeout {
+        val dataLoader = SimpleDataLoaderImpl<Int, Int>(
+            DataLoaderOptions(cacheExceptions = false),
+            identityBatchLoaderThatFailsCompletely()
+        )
+
+        val first = dataLoader.loadManyAsync(1, 2)
+        dataLoader.dispatch()
+        runCatching { first.await() }
+        val retry = dataLoader.loadAsync(1)
+        dataLoader.dispatch()
+        runCatching { retry.await() }
+
+        // failed entries are removed internally: no clear call, and the retry is no cache hit
+        assertThat(dataLoader.createStatisticsSnapshot()).isEqualTo(
+            DataLoaderStatistics(
+                loadAsyncMethodCalled = 1,
+                loadManyAsyncMethodCalled = 1,
+                objectsRequested = 3,
+                dispatchMethodCalled = 2,
+                batchCallsExecuted = 2,
+            )
+        )
+    }
+
 }

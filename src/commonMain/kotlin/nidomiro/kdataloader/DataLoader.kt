@@ -12,13 +12,17 @@ interface DataLoader<K, R> {
 
     /**
      * Loads the value for the given Key.
-     * The returned [Deferred] completes with the finish of [dispatch] in case of [DataLoaderOptions.batchLoadEnabled] = true.
-     * If [DataLoaderOptions.batchLoadEnabled] = false it calls the BatchLoader immediately and returns the retrieved value.
+     * With [BatchMode.LoadInBatch] the returned [Deferred] completes when [dispatch] has loaded the key;
+     * with [BatchMode.LoadImmediately] the BatchLoader is called right away.
+     *
+     * With the cache enabled, all callers of the same key share one load. Cancelling the returned [Deferred]
+     * only affects this caller: the shared load and its cache entry stay intact.
      */
     suspend fun loadAsync(key: K): Deferred<R>
 
     /**
      * The same as [loadAsync] but for multiple Keys at once.
+     * The values are in the order of [keys]; it fails with the failure of the first failed key in that order.
      */
     suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>>
 
@@ -62,7 +66,7 @@ interface DataLoader<K, R> {
 /**
  * @see DataLoader.prime(K, R)
  */
-suspend fun <K, R> SimpleDataLoaderImpl<K, R>.prime(cacheEntry: Pair<K, R>) {
+suspend fun <K, R> DataLoader<K, R>.prime(cacheEntry: Pair<K, R>) {
     prime(cacheEntry.first, cacheEntry.second)
 }
 
@@ -70,7 +74,7 @@ suspend fun <K, R> SimpleDataLoaderImpl<K, R>.prime(cacheEntry: Pair<K, R>) {
  * @see DataLoader.prime(K, Throwable)
  */
 @JvmName("primeFailure")
-suspend fun <K, R> SimpleDataLoaderImpl<K, R>.prime(cacheEntry: Pair<K, Throwable>) {
+suspend fun <K, R> DataLoader<K, R>.prime(cacheEntry: Pair<K, Throwable>) {
     prime(cacheEntry.first, cacheEntry.second)
 }
 
