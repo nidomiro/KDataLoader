@@ -225,24 +225,23 @@ coroutineScope {
 }
 ```
 
-`timedDataLoaderFactory(batchLoader, scope) { … }` is the matching factory; every `DataLoader` it constructs runs in `scope`:
+`timedDataLoaderFactory(batchLoader) { … }` is the matching factory; `constructNew(scope)` creates a `DataLoader` that runs in `scope`, e.g. the scope of one request:
 
 ```kotlin
-val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-val timedLoaderFactory = timedDataLoaderFactory(batchLoader, applicationScope) {
+// once, e.g. at application start
+val timedLoaderFactory = timedDataLoaderFactory(batchLoader) {
     configure { waitInterval = 10 }
 }
 
-suspend fun handleRequest(id: Int): Int {
-    val dataLoader = timedLoaderFactory.constructNew()
+// per request: the loader runs in the request's scope and is cancelled with it
+suspend fun handleRequest(id: Int): Int = coroutineScope {
+    val dataLoader = timedLoaderFactory.constructNew(this)
     try {
-        return dataLoader.loadAsync(id).await() // no dispatch() needed
+        dataLoader.loadAsync(id).await() // no dispatch() needed
     } finally {
-        dataLoader.cancel()
+        dataLoader.cancel() // required: coroutineScope only returns once the loader is done
     }
 }
-
-applicationScope.cancel() // on shutdown: cancels every DataLoader that is still active
 ```
 
 In tests, pass `backgroundScope` of `runTest`: the loader then runs on virtual time and is cancelled when the test ends.

@@ -21,11 +21,10 @@ class TimedAutoDispatcherDataLoaderFactoryTest {
             { optionsCreated++; TimedAutoDispatcherDataLoaderOptions<Int, Int>() },
             emptyMap(),
             identityBatchLoader(),
-            backgroundScope,
         )
 
-        factory.constructNew()
-        factory.constructNew()
+        factory.constructNew(backgroundScope)
+        factory.constructNew(backgroundScope)
 
         assertThat(optionsCreated).isEqualTo(2)
     }
@@ -37,10 +36,9 @@ class TimedAutoDispatcherDataLoaderFactoryTest {
             { TimedAutoDispatcherDataLoaderOptions<Int, Int>() },
             mapOf(1 to ExecutionResult.Success(-1)),
             identityBatchLoader(loadCalls),
-            backgroundScope,
         )
-        val loader1 = factory.constructNew()
-        val loader2 = factory.constructNew()
+        val loader1 = factory.constructNew(backgroundScope)
+        val loader2 = factory.constructNew(backgroundScope)
 
         val values = listOf(loader1.loadAsync(1).await(), loader1.loadAsync(2).await(), loader2.loadAsync(2).await())
 
@@ -48,19 +46,23 @@ class TimedAutoDispatcherDataLoaderFactoryTest {
     }
 
     @Test
-    fun cancelling_the_scope_cancels_every_constructed_loader() = runTest {
-        val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+    fun each_loader_runs_in_the_scope_passed_to_constructNew() = runTest {
+        val request1 = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+        val request2 = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
         val factory = TimedAutoDispatcherDataLoaderFactory(
             { TimedAutoDispatcherDataLoaderOptions<Int, Int>() },
             emptyMap(),
             identityBatchLoader(),
-            scope,
         )
-        val loaders = listOf(factory.constructNew(), factory.constructNew())
+        val loader1 = factory.constructNew(request1)
+        val loader2 = factory.constructNew(request2)
 
-        scope.cancel()
+        request1.cancel()
 
-        assertThat(loaders.map { runCatching { it.loadAsync(1) }.exceptionOrNull()?.message })
-            .isEqualTo(listOf("TimedAutoDispatcherImpl is cancelled", "TimedAutoDispatcherImpl is cancelled"))
+        val results = listOf(loader1, loader2).map { loader ->
+            runCatching { loader.loadAsync(1).await() }.fold({ it.toString() }, { it.message })
+        }
+        assertThat(results).isEqualTo(listOf("TimedAutoDispatcherImpl is cancelled", "1"))
+        request2.cancel()
     }
 }

@@ -143,12 +143,12 @@ public final class nidomiro/kdataloader/dsl/DataLoaderDSL : nidomiro/kdataloader
 public final class nidomiro/kdataloader/dsl/DataLoaderDSLKt {
 	public static final fun dataLoader (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun dataLoader$default (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static final fun dataLoaderFactory (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lnidomiro/kdataloader/factories/DataLoaderFactory;
-	public static synthetic fun dataLoaderFactory$default (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lnidomiro/kdataloader/factories/DataLoaderFactory;
+	public static final fun dataLoaderFactory (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lnidomiro/kdataloader/factories/SimpleDataLoaderFactory;
+	public static synthetic fun dataLoaderFactory$default (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lnidomiro/kdataloader/factories/SimpleDataLoaderFactory;
 	public static final fun timedDataLoader (Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun timedDataLoader$default (Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static final fun timedDataLoaderFactory (Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;)Lnidomiro/kdataloader/factories/TimedAutoDispatcherDataLoaderFactory;
-	public static synthetic fun timedDataLoaderFactory$default (Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lnidomiro/kdataloader/factories/TimedAutoDispatcherDataLoaderFactory;
+	public static final fun timedDataLoaderFactory (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)Lnidomiro/kdataloader/factories/TimedAutoDispatcherDataLoaderFactory;
+	public static synthetic fun timedDataLoaderFactory$default (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lnidomiro/kdataloader/factories/TimedAutoDispatcherDataLoaderFactory;
 }
 
 public class nidomiro/kdataloader/dsl/DataLoaderOptionsDSL {
@@ -171,20 +171,19 @@ public final class nidomiro/kdataloader/dsl/TimedDataLoaderOptionsDSL : nidomiro
 
 public abstract class nidomiro/kdataloader/factories/DataLoaderFactory {
 	public fun <init> (Ljava/util/Map;)V
-	public abstract fun constructNew (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	protected final fun withPrimes (Lnidomiro/kdataloader/DataLoader;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class nidomiro/kdataloader/factories/SimpleDataLoaderFactory : nidomiro/kdataloader/factories/DataLoaderFactory {
 	public fun <init> (Lkotlin/jvm/functions/Function0;Ljava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Ljava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun constructNew (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun constructNew (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class nidomiro/kdataloader/factories/TimedAutoDispatcherDataLoaderFactory : nidomiro/kdataloader/factories/DataLoaderFactory {
-	public fun <init> (Lkotlin/jvm/functions/Function0;Ljava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Ljava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun constructNew (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun <init> (Lkotlin/jvm/functions/Function0;Ljava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Ljava/util/Map;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun constructNew (Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class nidomiro/kdataloader/statistics/DataLoaderStatistics {
