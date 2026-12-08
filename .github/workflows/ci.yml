@@ -7,8 +7,41 @@ on:
       - main
   pull_request:
 jobs:
+  changes:
+    name: Detect lib changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # PR events list the changed files via the API
+    outputs:
+      lib: ${{ steps.filter.outputs.lib }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # lib = any changed file that is not on this list; unknown files count as lib changes, so new build inputs are never skipped
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: every
+          filters: |
+            lib:
+              - '**'
+              - '!**/*.md'
+              - '!LICENSE'
+              - '!docs/**'
+              - '!.gitignore'
+              - '!.github/CODEOWNERS'
+              - '!.github/FUNDING.yml'
+              - '!.github/dependabot.yml'
+              - '!.github/workflows/release.yml'
+              - '!release-please-config.json'
+              - '!.release-please-manifest.json'
+
+  # Skipped (not removed) without lib changes: a skipped job satisfies the required "Test the Application" check,
+  # a workflow filtered out via on.*.paths would leave it pending and block the merge
   test-application:
     name: Test the Application
+    needs: changes
+    if: needs.changes.outputs.lib == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
