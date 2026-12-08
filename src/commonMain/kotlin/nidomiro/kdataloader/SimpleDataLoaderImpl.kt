@@ -1,19 +1,22 @@
 package nidomiro.kdataloader
 
 import kotlinx.coroutines.*
-import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import nidomiro.kdataloader.statistics.DataLoaderStatistics
+import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import nidomiro.kdataloader.statistics.StatisticsCollector
 
 public open class SimpleDataLoaderImpl<K, R>(
     override val options: DataLoaderOptions<K, R>,
     private val statisticsCollector: StatisticsCollector,
-    private val batchLoader: BatchLoader<K, R>
+    private val batchLoader: BatchLoader<K, R>,
 ) : DataLoader<K, R> {
-    public constructor(options: DataLoaderOptions<K, R>, batchLoader: BatchLoader<K, R>) : this(
+    public constructor(
+        options: DataLoaderOptions<K, R>,
+        batchLoader: BatchLoader<K, R>,
+    ) : this(
         options,
         SimpleStatisticsCollector(),
-        batchLoader
+        batchLoader,
     )
 
     public constructor(batchLoader: BatchLoader<K, R>) : this(DataLoaderOptions(), batchLoader)
@@ -28,9 +31,7 @@ public open class SimpleDataLoaderImpl<K, R>(
         return if (options.cache != null) load.toCallerDeferred() else load
     }
 
-    /**
-     * Returns the load of [key]; with the cache enabled it is shared by every caller of [key].
-     */
+    /** Returns the load of [key]; with the cache enabled it is shared by every caller of [key]. */
     private suspend fun internalLoadAsync(key: K): Deferred<R> {
         var pendingLoads: Int? = null
         val block: suspend (key: K) -> CompletableDeferred<R> = {
@@ -39,11 +40,12 @@ public open class SimpleDataLoaderImpl<K, R>(
             newDeferred
         }
 
-        val deferred = if (options.cache != null) {
-            options.cache!!.getOrCreate(key, block, { statisticsCollector.incCacheHitCount() })
-        } else {
-            block(key)
-        }
+        val deferred =
+            if (options.cache != null) {
+                options.cache!!.getOrCreate(key, block, { statisticsCollector.incCacheHitCount() })
+            } else {
+                block(key)
+            }
 
         // Outside of the cache lock: the batch loader may touch the cache (e.g. clear on failure).
         val queued = pendingLoads
@@ -59,14 +61,12 @@ public open class SimpleDataLoaderImpl<K, R>(
     }
 
     /**
-     * Called after a load was queued for the next dispatch (not for cache hits);
-     * [pendingLoads] is the number of queued loads, including this one.
+     * Called after a load was queued for the next dispatch (not for cache hits); [pendingLoads] is
+     * the number of queued loads, including this one.
      */
     internal open fun onLoadQueued(pendingLoads: Int) {}
 
-    /**
-     * Called after a load was answered from the cache, i.e. nothing was queued.
-     */
+    /** Called after a load was answered from the cache, i.e. nothing was queued. */
     internal open fun onCacheHit() {}
 
     override suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>> {
@@ -80,19 +80,18 @@ public open class SimpleDataLoaderImpl<K, R>(
         statisticsCollector.incDispatchMethodCalled()
 
         val allEntries = queue.getAllItemsAsList()
-        val groups = if (options.cache != null) {
-            allEntries
-                .groupBy { it.key }
-                .map { (key, entries) -> PendingLoad(key, entries.map { it.value }) }
-        } else {
-            allEntries.map { PendingLoad(it.key, listOf(it.value)) }
-        }
-
-        groups
-            .batchIfNeeded(options.batchMode)
-            .forEach {
-                executeDispatchOnPendingLoads(it)
+        val groups =
+            if (options.cache != null) {
+                allEntries
+                    .groupBy { it.key }
+                    .map { (key, entries) -> PendingLoad(key, entries.map { it.value }) }
+            } else {
+                allEntries.map { PendingLoad(it.key, listOf(it.value)) }
             }
+
+        groups.batchIfNeeded(options.batchMode).forEach {
+            executeDispatchOnPendingLoads(it)
+        }
     }
 
     private class PendingLoad<K, R>(val key: K, val deferreds: List<CompletableDeferred<R>>)
@@ -113,7 +112,7 @@ public open class SimpleDataLoaderImpl<K, R>(
 
     private suspend fun executeBatchLoader(
         keys: List<K>,
-        pendingLoads: List<PendingLoad<K, R>>
+        pendingLoads: List<PendingLoad<K, R>>,
     ) {
         statisticsCollector.incBatchCallsExecuted()
         try {
@@ -136,23 +135,23 @@ public open class SimpleDataLoaderImpl<K, R>(
 
     private suspend fun handleSingleBatchLoaderResult(
         result: ExecutionResult<R>,
-        pendingLoad: PendingLoad<K, R>
+        pendingLoad: PendingLoad<K, R>,
     ) {
         when (result) {
-            is ExecutionResult.Success -> pendingLoad.deferreds.forEach { it.complete(result.value) }
+            is ExecutionResult.Success ->
+                pendingLoad.deferreds.forEach { it.complete(result.value) }
             is ExecutionResult.Failure -> {
                 if (!options.cacheExceptions) {
                     removeFromCache(pendingLoad)
                 }
                 pendingLoad.deferreds.forEach { it.completeExceptionally(result.throwable) }
             }
-
         }
     }
 
     private suspend fun handleCompleteBatchLoaderFailure(
         pendingLoads: List<PendingLoad<K, R>>,
-        e: Throwable
+        e: Throwable,
     ) {
         pendingLoads.forEach { load ->
             removeFromCache(load)
@@ -161,8 +160,9 @@ public open class SimpleDataLoaderImpl<K, R>(
     }
 
     /**
-     * Removes the failed entries from the cache before they are completed, so no new load can receive them.
-     * Only removes the entries that are still the failed deferreds: a newer entry (e.g. a prime) stays.
+     * Removes the failed entries from the cache before they are completed, so no new load can
+     * receive them. Only removes the entries that are still the failed deferreds: a newer entry
+     * (e.g. a prime) stays.
      */
     private suspend fun removeFromCache(pendingLoad: PendingLoad<K, R>) {
         val cache = options.cache ?: return
@@ -188,7 +188,9 @@ public open class SimpleDataLoaderImpl<K, R>(
 
     override suspend fun prime(key: K, value: Throwable) {
         statisticsCollector.incPrimeMethodCalled()
-        if (!options.cacheExceptions) return
+        if (!options.cacheExceptions) {
+            return
+        }
         options.cache?.getOrCreate(key) {
             CompletableDeferred<R>().apply {
                 completeExceptionally(value)
@@ -196,28 +198,36 @@ public open class SimpleDataLoaderImpl<K, R>(
         }
     }
 
-    override suspend fun createStatisticsSnapshot(): DataLoaderStatistics = statisticsCollector.createStatisticsSnapshot()
-
+    override suspend fun createStatisticsSnapshot(): DataLoaderStatistics =
+        statisticsCollector.createStatisticsSnapshot()
 }
 
 /**
- * Returns a [Deferred] that completes like this shared load, so a caller cancelling it does not cancel the load for
- * the other callers. A completed load cannot be cancelled anymore and is returned as is.
+ * Returns a [Deferred] that completes like this shared load, so a caller cancelling it does not
+ * cancel the load for the other callers. A completed load cannot be cancelled anymore and is
+ * returned as is.
  */
 @OptIn(ExperimentalCoroutinesApi::class) // getCompleted
 private fun <T> Deferred<T>.toCallerDeferred(): Deferred<T> {
-    if (isCompleted) return this
+    if (isCompleted) {
+        return this
+    }
     val callerDeferred = CompletableDeferred<T>()
     invokeOnCompletion { cause ->
-        if (cause == null) callerDeferred.complete(getCompleted()) else callerDeferred.completeExceptionally(cause)
+        if (cause == null) {
+            callerDeferred.complete(getCompleted())
+        } else {
+            callerDeferred.completeExceptionally(cause)
+        }
     }
     return callerDeferred
 }
 
 /**
  * Combines the loads into one [Deferred] with their values in the same order, without a coroutine.
- * Like awaiting them one after another, it fails with the failure of the first failed load in that order.
- * Each load is checked once: a completion handler is only registered on the first load that is not completed yet.
+ * Like awaiting them one after another, it fails with the failure of the first failed load in that
+ * order. Each load is checked once: a completion handler is only registered on the first load that
+ * is not completed yet.
  */
 @OptIn(ExperimentalCoroutinesApi::class) // getCompleted
 private fun <T> List<Deferred<T>>.combine(): Deferred<List<T>> {
@@ -226,10 +236,15 @@ private fun <T> List<Deferred<T>>.combine(): Deferred<List<T>> {
     fun awaitFrom(start: Int) {
         for (i in start until size) {
             val load = this[i]
-            // isCancelled is also true for a load that failed; the handler then runs immediately with its cause
+            // isCancelled is also true for a load that failed; the handler then runs immediately
+            // with its cause
             if (!load.isCompleted || load.isCancelled) {
                 load.invokeOnCompletion { cause ->
-                    if (cause == null) awaitFrom(i + 1) else combined.completeExceptionally(cause)
+                    if (cause == null) {
+                        awaitFrom(i + 1)
+                    } else {
+                        combined.completeExceptionally(cause)
+                    }
                 }
                 return
             }

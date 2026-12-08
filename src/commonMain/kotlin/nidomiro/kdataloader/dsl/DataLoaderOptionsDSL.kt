@@ -12,50 +12,40 @@ public open class DataLoaderOptionsDSL<K, R> internal constructor() {
 
     internal val cacheDefinitionDSL = CacheDefinitionDSL<K, R>()
 
-    /**
-     * The mode of batching
-     */
+    /** The mode of batching */
     public var batchMode: BatchMode = BatchMode.LoadInBatch()
 
-    /**
-     * The cache implementation definition
-     */
+    /** The cache implementation definition */
     public fun cache(block: CacheDefinitionDSL<K, R>.() -> Unit) {
         cacheDefinitionDSL.block()
     }
 
-
-    internal fun toDataLoaderOptions() = DataLoaderOptions(
-        cache = cacheDefinitionDSL.createCache(),
-        cacheExceptions = cacheDefinitionDSL.cacheExceptions,
-        batchMode = batchMode
-    )
-
+    internal fun toDataLoaderOptions() =
+        DataLoaderOptions(
+            cache = cacheDefinitionDSL.createCache(),
+            cacheExceptions = cacheDefinitionDSL.cacheExceptions,
+            batchMode = batchMode,
+        )
 }
 
 public class TimedDataLoaderOptionsDSL<K, R> internal constructor() : DataLoaderOptionsDSL<K, R>() {
 
-    /**
-     * See [TimedAutoDispatcherDataLoaderOptions.waitInterval]
-     */
+    /** See [TimedAutoDispatcherDataLoaderOptions.waitInterval] */
     public var waitInterval: Long = DEFAULT_WAIT_INTERVAL
 
-    /**
-     * See [TimedAutoDispatcherDataLoaderOptions.maxWaitInterval]
-     */
+    /** See [TimedAutoDispatcherDataLoaderOptions.maxWaitInterval] */
     public var maxWaitInterval: Long? = DEFAULT_MAX_WAIT_INTERVAL
 
-    /**
-     * See [TimedAutoDispatcherDataLoaderOptions.maxBatchSize]
-     */
+    /** See [TimedAutoDispatcherDataLoaderOptions.maxBatchSize] */
     public var maxBatchSize: Int? = null
 
-    internal fun toTimedAutoDispatcherDataLoaderOptions() = TimedAutoDispatcherDataLoaderOptions(
-        waitInterval = waitInterval,
-        cache = cacheDefinitionDSL.createCache(),
-        cacheExceptions = cacheDefinitionDSL.cacheExceptions,
-        batchMode = batchMode,
-        maxWaitInterval = maxWaitInterval,
-        maxBatchSize = maxBatchSize,
-    )
+    internal fun toTimedAutoDispatcherDataLoaderOptions() =
+        TimedAutoDispatcherDataLoaderOptions(
+            waitInterval = waitInterval,
+            cache = cacheDefinitionDSL.createCache(),
+            cacheExceptions = cacheDefinitionDSL.cacheExceptions,
+            batchMode = batchMode,
+            maxWaitInterval = maxWaitInterval,
+            maxBatchSize = maxBatchSize,
+        )
 }

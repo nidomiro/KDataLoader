@@ -14,3 +14,4 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "jun
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 maven-publish = { id = "com.vanniktech.maven.publish", version = "0.37.0" }
 atomicfu = { id = "org.jetbrains.kotlinx.atomicfu", version = "0.33.0" }
+spotless = { id = "com.diffplug.spotless", version = "8.12.0" }

@@ -8,11 +8,8 @@ public data class DataLoaderStatistics(
     val clearAllMethodCalled: Long = 0,
     val primeMethodCalled: Long = 0,
 
-    /**
-     * Contains the count of all Objects requested via loadAsync or loadAsyncMany
-     */
+    /** Contains the count of all Objects requested via loadAsync or loadAsyncMany */
     val objectsRequested: Long = 0,
     val batchCallsExecuted: Long = 0,
-
-    val cacheHitCount: Long = 0
+    val cacheHitCount: Long = 0,
 )
