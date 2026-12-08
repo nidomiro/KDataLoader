@@ -1,73 +1,71 @@
 package nidomiro.kdataloader.statistics
 
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.atomicfu.atomic
 
 /**
- * [StatisticsCollector] that keeps the counters in memory; every access holds a [Mutex].
+ * [StatisticsCollector] that keeps the counters in memory, each in an atomic, so counting never suspends and never
+ * makes concurrent loads wait for each other.
+ * The counters of a snapshot are read one after another: during concurrent loads they may be from slightly different
+ * moments.
  */
 public class SimpleStatisticsCollector : StatisticsCollector {
 
-    private val mutex = Mutex()
-
-    private var loadAsyncMethodCalled: Long = 0
-    private var loadManyAsyncMethodCalled: Long = 0
-    private var dispatchMethodCalled: Long = 0
-    private var clearMethodCalled: Long = 0
-    private var clearAllMethodCalled: Long = 0
-    private var primeMethodCalled: Long = 0
-    private var objectsRequested: Long = 0
-    private var batchCallsExecuted: Long = 0
-    private var cacheHitCount: Long = 0
+    private val loadAsyncMethodCalled = atomic(0L)
+    private val loadManyAsyncMethodCalled = atomic(0L)
+    private val dispatchMethodCalled = atomic(0L)
+    private val clearMethodCalled = atomic(0L)
+    private val clearAllMethodCalled = atomic(0L)
+    private val primeMethodCalled = atomic(0L)
+    private val objectsRequested = atomic(0L)
+    private val batchCallsExecuted = atomic(0L)
+    private val cacheHitCount = atomic(0L)
 
     override suspend fun incLoadAsyncMethodCalled() {
-        mutex.withLock { loadAsyncMethodCalled++ }
+        loadAsyncMethodCalled.incrementAndGet()
     }
 
     override suspend fun incLoadManyAsyncMethodCalled() {
-        mutex.withLock { loadManyAsyncMethodCalled++ }
+        loadManyAsyncMethodCalled.incrementAndGet()
     }
 
     override suspend fun incDispatchMethodCalled() {
-        mutex.withLock { dispatchMethodCalled++ }
+        dispatchMethodCalled.incrementAndGet()
     }
 
     override suspend fun incClearMethodCalled() {
-        mutex.withLock { clearMethodCalled++ }
+        clearMethodCalled.incrementAndGet()
     }
 
     override suspend fun incClearAllMethodCalled() {
-        mutex.withLock { clearAllMethodCalled++ }
+        clearAllMethodCalled.incrementAndGet()
     }
 
     override suspend fun incPrimeMethodCalled() {
-        mutex.withLock { primeMethodCalled++ }
+        primeMethodCalled.incrementAndGet()
     }
 
     override suspend fun incObjectsRequested(objectCount: Long) {
-        mutex.withLock { objectsRequested += objectCount }
+        objectsRequested.addAndGet(objectCount)
     }
 
     override suspend fun incBatchCallsExecuted() {
-        mutex.withLock { batchCallsExecuted++ }
+        batchCallsExecuted.incrementAndGet()
     }
 
     override suspend fun incCacheHitCount() {
-        mutex.withLock { cacheHitCount++ }
+        cacheHitCount.incrementAndGet()
     }
 
     override suspend fun createStatisticsSnapshot(): DataLoaderStatistics =
-        mutex.withLock {
-            DataLoaderStatistics(
-                loadAsyncMethodCalled = loadAsyncMethodCalled,
-                loadManyAsyncMethodCalled = loadManyAsyncMethodCalled,
-                dispatchMethodCalled = dispatchMethodCalled,
-                clearMethodCalled = clearMethodCalled,
-                clearAllMethodCalled = clearAllMethodCalled,
-                primeMethodCalled = primeMethodCalled,
-                objectsRequested = objectsRequested,
-                batchCallsExecuted = batchCallsExecuted,
-                cacheHitCount = cacheHitCount
-            )
-        }
+        DataLoaderStatistics(
+            loadAsyncMethodCalled = loadAsyncMethodCalled.value,
+            loadManyAsyncMethodCalled = loadManyAsyncMethodCalled.value,
+            dispatchMethodCalled = dispatchMethodCalled.value,
+            clearMethodCalled = clearMethodCalled.value,
+            clearAllMethodCalled = clearAllMethodCalled.value,
+            primeMethodCalled = primeMethodCalled.value,
+            objectsRequested = objectsRequested.value,
+            batchCallsExecuted = batchCallsExecuted.value,
+            cacheHitCount = cacheHitCount.value
+        )
 }

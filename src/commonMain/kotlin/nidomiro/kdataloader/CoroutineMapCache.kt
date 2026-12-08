@@ -6,6 +6,8 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * [Cache] backed by a map that is only accessed under a [Mutex].
+ * `callOnCacheHit` runs after the [Mutex] is released, so it neither delays other loads nor deadlocks when it uses
+ * this cache.
  */
 public class CoroutineMapCache<K, V> : Cache<K, V> {
     private val mutex = Mutex()
@@ -15,18 +17,22 @@ public class CoroutineMapCache<K, V> : Cache<K, V> {
         key: K,
         generator: suspend (key: K) -> Deferred<V>,
         callOnCacheHit: suspend () -> Unit
-    ): Deferred<V> =
-        mutex.withLock {
+    ): Deferred<V> {
+        var isHit = false
+        val value = mutex.withLock {
             val currentVal = cacheMap[key]
             if (currentVal == null) {
                 val generated = generator(key)
                 cacheMap[key] = generated
                 generated
             } else {
-                callOnCacheHit()
+                isHit = true
                 currentVal
             }
         }
+        if (isHit) callOnCacheHit()
+        return value
+    }
 
     override suspend fun clear(key: K): Deferred<V>? =
         mutex.withLock {
