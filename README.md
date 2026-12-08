@@ -4,7 +4,7 @@
 
 # KDataLoader
 
-A pure, multiplatform (js and jvm) Kotlin implementation of [DataLoader](https://github.com/graphql/dataloader).
+A pure, multiplatform Kotlin implementation of [DataLoader](https://github.com/graphql/dataloader).
 This library is using [Kotlin Coroutines](https://kotlinlang.org/docs/reference/coroutines-overview.html).
 
 
@@ -100,8 +100,20 @@ Since all calls of `dataLoader.loadAsync()` with the same id share one load, no 
 
 ## Install
 
-### Kotlin Multiplatform Project
-Currently, only `jvm` and `js` is supported.
+### Supported platforms
+
+| Platform | Targets |
+|---|---|
+| JVM | `jvm` |
+| JavaScript | `js` (browser and Node.js) |
+| WebAssembly | `wasmJs` |
+| Linux | `linuxX64` |
+| macOS | `macosArm64` |
+| iOS | `iosArm64`, `iosX64`, `iosSimulatorArm64` |
+| tvOS | `tvosArm64`, `tvosSimulatorArm64` |
+| watchOS | `watchosArm64`, `watchosSimulatorArm64` |
+
+### Gradle
 
 <!-- x-release-please-start-version -->
 ```kotlin
@@ -111,19 +123,16 @@ repositories {
 
 kotlin {
     sourceSets {
-        val commonMain by getting {
-            dependencies {
-                implementation("de.nidomiro:KDataLoader:0.6.0")
-            }
+        commonMain.dependencies {
+            implementation("de.nidomiro:KDataLoader:0.6.0")
         }
     }
 }
 ```
 <!-- x-release-please-end -->
 
-For JVM-only or js only use the following instead of `de.nidomiro:KDataLoader`:
-* JVM: `de.nidomiro:KDataLoader-jvm`
-* JS: `de.nidomiro:KDataLoader-js`
+Gradle picks the matching platform artifact on its own, also in single-platform projects: a JVM-only project uses `de.nidomiro:KDataLoader` as well (in its `dependencies { }` block).
+Build tools without Gradle module metadata, like Maven, need the platform artifact, e.g. `de.nidomiro:KDataLoader-jvm`.
 
 ### Maven
  
