@@ -10,8 +10,13 @@ repositories {
     mavenCentral()
 }
 
-@Suppress("UNUSED_VARIABLE")
 kotlin {
+    // Every public declaration needs an explicit visibility and return type, so nothing becomes API by accident
+    explicitApi()
+    // Dumps the public ABI to api/; `check` fails when it changes, `./gradlew updateKotlinAbi` updates the dump
+    @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+    abiValidation()
+
     //Targets
     jvmToolchain(25)
 
@@ -22,7 +27,6 @@ kotlin {
     }
 
     js {
-        // binaries.executable()
         nodejs { }
         browser { }
 
@@ -66,15 +70,11 @@ kotlin {
         }
     }
 
-
-
-
     sourceSets {
 
         commonMain {
             dependencies {
                 implementation(libs.kotlinx.coroutines.core)
-                //implementation("org.jetbrains.kotlin:atomicfu:1.6.4") // Workaround for https://github.com/Kotlin/kotlinx.coroutines/issues/3305
             }
         }
         commonTest {
@@ -98,12 +98,7 @@ kotlin {
                 implementation(kotlin("test-js"))
             }
         }
-
-
-
     }
-
-
 }
 
 

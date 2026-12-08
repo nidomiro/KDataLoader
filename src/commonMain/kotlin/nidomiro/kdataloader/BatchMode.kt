@@ -1,10 +1,10 @@
 package nidomiro.kdataloader
 
-sealed class BatchMode {
+public sealed class BatchMode {
     /**
      * Load data in batches of [batchSize]
      */
-    data class LoadInBatch(val batchSize: Int? = null) : BatchMode() {
+    public data class LoadInBatch(val batchSize: Int? = null) : BatchMode() {
         init {
             require(batchSize == null || batchSize > 0) { "batchSize must be greater than 0 or null, was $batchSize" }
         }
@@ -13,5 +13,5 @@ sealed class BatchMode {
     /**
      * Load everything immediately
      */
-    object LoadImmediately : BatchMode()
+    public object LoadImmediately : BatchMode()
 }

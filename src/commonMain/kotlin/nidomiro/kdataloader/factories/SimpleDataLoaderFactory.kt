@@ -10,7 +10,7 @@ import nidomiro.kdataloader.statistics.StatisticsCollector
 /**
  * Creates [SimpleDataLoaderImpl]s; [optionsFactory] and [statisticsCollectorFactory] are called once per loader.
  */
-class SimpleDataLoaderFactory<K, R>(
+public class SimpleDataLoaderFactory<K, R>(
     private val optionsFactory: () -> DataLoaderOptions<K, R>,
     cachePrimes: Map<K, ExecutionResult<R>>,
     private val batchLoader: BatchLoader<K, R>,

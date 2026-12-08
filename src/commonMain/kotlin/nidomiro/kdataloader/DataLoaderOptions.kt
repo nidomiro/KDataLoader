@@ -1,18 +1,18 @@
 package nidomiro.kdataloader
 
-open class DataLoaderOptions<K, R>(
+public open class DataLoaderOptions<K, R>(
     /**
      * The cache implementation
      */
-    val cache: Cache<K, R>? = CoroutineMapCache(),
+    public val cache: Cache<K, R>? = CoroutineMapCache(),
 
     /**
      * Cache Exceptional States?
      */
-    val cacheExceptions: Boolean = true,
+    public val cacheExceptions: Boolean = true,
 
     /**
      * The batch-mode
      */
-    val batchMode: BatchMode = BatchMode.LoadInBatch()
+    public val batchMode: BatchMode = BatchMode.LoadInBatch()
 )

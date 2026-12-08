@@ -1,6 +1,6 @@
 package nidomiro.kdataloader
 
-sealed class ExecutionResult<out T> {
-    data class Success<out T>(val value: T) : ExecutionResult<T>()
-    data class Failure(val throwable: Throwable) : ExecutionResult<Nothing>()
+public sealed class ExecutionResult<out T> {
+    public data class Success<out T>(val value: T) : ExecutionResult<T>()
+    public data class Failure(val throwable: Throwable) : ExecutionResult<Nothing>()
 }
