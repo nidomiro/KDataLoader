@@ -4,9 +4,19 @@ import nidomiro.kdataloader.BatchLoader
 import nidomiro.kdataloader.DataLoaderOptions
 import nidomiro.kdataloader.ExecutionResult
 import nidomiro.kdataloader.SimpleDataLoaderImpl
+import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
+import nidomiro.kdataloader.statistics.StatisticsCollector
 
+/**
+ * Creates [SimpleDataLoaderImpl]s; [optionsFactory] and [statisticsCollectorFactory] are called once per loader.
+ */
 class SimpleDataLoaderFactory<K, R>(
-    optionsFactory: () -> DataLoaderOptions<K, R>,
+    private val optionsFactory: () -> DataLoaderOptions<K, R>,
     cachePrimes: Map<K, ExecutionResult<R>>,
-    batchLoader: BatchLoader<K, R>
-) : DataLoaderFactory<K, R>(optionsFactory, batchLoader, cachePrimes, ::SimpleDataLoaderImpl)
+    private val batchLoader: BatchLoader<K, R>,
+    private val statisticsCollectorFactory: () -> StatisticsCollector = { SimpleStatisticsCollector() },
+) : DataLoaderFactory<K, R>(cachePrimes) {
+
+    override suspend fun constructNew(): SimpleDataLoaderImpl<K, R> =
+        SimpleDataLoaderImpl(optionsFactory(), statisticsCollectorFactory(), batchLoader).withPrimes()
+}

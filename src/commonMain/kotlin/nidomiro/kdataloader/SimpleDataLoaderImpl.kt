@@ -31,11 +31,10 @@ open class SimpleDataLoaderImpl<K, R>(
      * Returns the load of [key]; with the cache enabled it is shared by every caller of [key].
      */
     private suspend fun internalLoadAsync(key: K): Deferred<R> {
-        var created = false
+        var pendingLoads: Int? = null
         val block: suspend (key: K) -> CompletableDeferred<R> = {
             val newDeferred = CompletableDeferred<R>()
-            queue.enqueue(key, newDeferred)
-            created = true
+            pendingLoads = queue.enqueue(key, newDeferred)
             newDeferred
         }
 
@@ -45,12 +44,21 @@ open class SimpleDataLoaderImpl<K, R>(
             block(key)
         }
 
-        // Dispatch outside of the cache lock: the batch loader may touch the cache (e.g. clear on failure).
-        if (created && options.batchMode == BatchMode.LoadImmediately) {
-            dispatch()
+        // Outside of the cache lock: the batch loader may touch the cache (e.g. clear on failure).
+        pendingLoads?.let { queued ->
+            onLoadQueued(queued)
+            if (options.batchMode == BatchMode.LoadImmediately) {
+                dispatch()
+            }
         }
         return deferred
     }
+
+    /**
+     * Called after a load was queued for the next dispatch (not for cache hits);
+     * [pendingLoads] is the number of queued loads, including this one.
+     */
+    internal open fun onLoadQueued(pendingLoads: Int) {}
 
     override suspend fun loadManyAsync(vararg keys: K): Deferred<List<R>> {
         statisticsCollector.incLoadManyAsyncMethodCalled()

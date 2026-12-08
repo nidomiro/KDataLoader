@@ -145,12 +145,15 @@ val dataLoader = dataLoader(batchLoader) {
 
     configure {
         // all default-values
-        cache = DefaultCacheImpl()
-        cacheEnabled = true
-        cacheExceptions = true
-        batchLoadEnabled = true
-        batchSize = Int.MAX_VALUE
+        cache {
+            enabled = true
+            cacheExceptions = true
+            implementation { CoroutineMapCache() } // called once per DataLoader
+        }
+        batchMode = BatchMode.LoadInBatch(batchSize = null) // or BatchMode.LoadImmediately
     }
+
+    statisticsCollector { SimpleStatisticsCollector() } // called once per DataLoader
 
     prime(1 to 1) // prime the cache
 }
@@ -162,6 +165,33 @@ dataLoader.dispatch() // actually fetch the data
 println("1 -> ${value1.await()}") // from cache
 println("2 -> ${value2.await()}") // loaded via BatchLoader
 ```
+
+`configure` can be called multiple times; the blocks are applied in order.
+
+### Factories
+
+`dataLoaderFactory(batchLoader) { … }` takes the same block and creates independent `DataLoader`s via `constructNew()`, e.g. one per request.
+Each `DataLoader` gets its own cache, unless `implementation { … }` returns the same instance every time.
+
+### Dispatching automatically
+
+`timedDataLoader` creates a `DataLoader` that dispatches on its own:
+
+```kotlin
+val dataLoader = timedDataLoader(batchLoader, parent = coroutineContext.job) {
+    configure {
+        // all default-values
+        waitInterval = 100 // dispatch once no new load was queued for 100 ms
+        maxWaitInterval = 1_000 // but at the latest 1 s after the first queued load; null = no limit
+        maxBatchSize = null // dispatch immediately once this many loads are queued; null = no limit
+    }
+}
+
+val value = dataLoader.loadAsync(1).await() // no dispatch() needed
+dataLoader.cancel() // or cancel the parent job
+```
+
+`timedDataLoaderFactory(batchLoader, parent) { … }` is the matching factory.
 
 
 ## Versioning

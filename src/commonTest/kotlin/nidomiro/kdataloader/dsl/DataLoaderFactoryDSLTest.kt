@@ -1,12 +1,13 @@
 package nidomiro.kdataloader.dsl
 
-import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.*
 import nidomiro.kdataloader.BatchMode
 import nidomiro.kdataloader.CoroutineMapCache
 import nidomiro.kdataloader.ExecutionResult
 import nidomiro.kdataloader.runBlockingWithTimeout
+import nidomiro.kdataloader.statistics.DataLoaderStatistics
+import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import kotlin.test.Test
 
 class DataLoaderFactoryDSLTest {
@@ -33,7 +34,7 @@ class DataLoaderFactoryDSLTest {
             }) {
                 configure {
                     cache {
-                        disabled
+                        enabled = false
                         cacheExceptions = false
                     }
                     batchMode = BatchMode.LoadInBatch(1)
@@ -41,12 +42,8 @@ class DataLoaderFactoryDSLTest {
             }
         val dataLoader = dataLoaderFactory.constructNew()
 
-        assertThat(dataLoader.options.batchMode).isInstanceOf(BatchMode.LoadInBatch::class)
-        assertThat(dataLoader.options.batchMode)
-            .transform { (it as? BatchMode.LoadInBatch)?.batchSize }
-            .isEqualTo(1)
-        assertThat(dataLoader.options.cache).isNull()
-        assertThat(dataLoader.options.cacheExceptions).isEqualTo(false)
+        assertThat(dataLoader.options.let { Triple(it.batchMode, it.cache, it.cacheExceptions) })
+            .isEqualTo(Triple(BatchMode.LoadInBatch(1), null, false))
     }
 
     @Test
@@ -64,7 +61,7 @@ class DataLoaderFactoryDSLTest {
             }) {
                 configure {
                     cache {
-                        enabled with myCacheInstance
+                        implementation { myCacheInstance }
                         cacheExceptions = false
                     }
 
@@ -73,12 +70,39 @@ class DataLoaderFactoryDSLTest {
             }
         val dataLoader = dataLoaderFactory.constructNew()
 
-        assertThat(dataLoader.options.batchMode).isInstanceOf(BatchMode.LoadInBatch::class)
-        assertThat(dataLoader.options.batchMode)
-            .transform { (it as? BatchMode.LoadInBatch)?.batchSize }
-            .isEqualTo(1)
-        assertThat(dataLoader.options.cache).isEqualTo(myCacheInstance)
-        assertThat(dataLoader.options.cacheExceptions).isEqualTo(false)
+        assertThat(dataLoader.options.let { Triple(it.batchMode, it.cache, it.cacheExceptions) })
+            .isEqualTo(Triple(BatchMode.LoadInBatch(1), myCacheInstance, false))
+    }
+
+    @Test
+    fun the_cache_implementation_is_created_once_per_loader() = runBlockingWithTimeout {
+        val createdCaches = mutableListOf<CoroutineMapCache<Int, String>>()
+        val dataLoaderFactory = dataLoaderFactory({ keys: List<Int> -> keys.map { ExecutionResult.Success(it.toString()) } }) {
+            configure {
+                cache { implementation { CoroutineMapCache<Int, String>().also { createdCaches += it } } }
+            }
+        }
+
+        val loaders = listOf(dataLoaderFactory.constructNew(), dataLoaderFactory.constructNew())
+
+        assertThat(loaders.map { it.options.cache }).isEqualTo(createdCaches)
+        assertThat(createdCaches[0]).isNotSameInstanceAs(createdCaches[1])
+    }
+
+    @Test
+    fun the_statistics_collector_is_created_once_per_loader() = runBlockingWithTimeout {
+        val createdCollectors = mutableListOf<SimpleStatisticsCollector>()
+        val dataLoaderFactory = dataLoaderFactory({ keys: List<Int> -> keys.map { ExecutionResult.Success(it.toString()) } }) {
+            statisticsCollector { SimpleStatisticsCollector().also { createdCollectors += it } }
+        }
+        val loader1 = dataLoaderFactory.constructNew()
+        dataLoaderFactory.constructNew()
+
+        loader1.loadAsync(1)
+
+        assertThat(createdCollectors.map { it.createStatisticsSnapshot() }).isEqualTo(
+            listOf(DataLoaderStatistics(loadAsyncMethodCalled = 1, objectsRequested = 1), DataLoaderStatistics())
+        )
     }
 
     @Test
@@ -98,18 +122,11 @@ class DataLoaderFactoryDSLTest {
             }
         val dataLoader = dataLoaderFactory.constructNew()
 
-        val deferred1 = dataLoader.loadAsync(1)
-        val deferred2 = dataLoader.loadAsync(2)
+        val failures = listOf(dataLoader.loadAsync(1), dataLoader.loadAsync(2)).map { deferred ->
+            runCatching { deferred.await() }.exceptionOrNull()?.let { "${it::class.simpleName}: ${it.message}" }
+        }
 
-        assertFailure { deferred1.await() }
-            .isInstanceOf(IllegalArgumentException::class)
-            .transform { it.message }
-            .isEqualTo("1")
-
-        assertFailure { deferred2.await() }
-            .isInstanceOf(IllegalArgumentException::class)
-            .transform { it.message }
-            .isEqualTo("2")
+        assertThat(failures).isEqualTo(listOf("IllegalArgumentException: 1", "IllegalArgumentException: 2"))
     }
 
     @Test
@@ -123,15 +140,14 @@ class DataLoaderFactoryDSLTest {
 
         val res1 = loader1.loadAsync(2)
         val res2 = loader2.loadAsync(2)
-
-        assertThat(loader1.createStatisticsSnapshot().objectsRequested).isEqualTo(1)
-        assertThat(loader2.createStatisticsSnapshot().objectsRequested).isEqualTo(1)
-
-        assertThat(loader1.createStatisticsSnapshot().cacheHitCount).isEqualTo(0)
-        assertThat(loader2.createStatisticsSnapshot().cacheHitCount).isEqualTo(0)
-
         val res3 = loader2.loadAsync(2)
-        assertThat(loader2.createStatisticsSnapshot().cacheHitCount).isEqualTo(1)
+
+        assertThat(listOf(loader1.createStatisticsSnapshot(), loader2.createStatisticsSnapshot())).isEqualTo(
+            listOf(
+                DataLoaderStatistics(loadAsyncMethodCalled = 1, objectsRequested = 1, cacheHitCount = 0),
+                DataLoaderStatistics(loadAsyncMethodCalled = 2, objectsRequested = 2, cacheHitCount = 1),
+            )
+        )
 
         loader1.dispatch()
         loader2.dispatch()

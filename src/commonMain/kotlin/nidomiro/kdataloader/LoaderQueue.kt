@@ -4,11 +4,15 @@ import kotlinx.coroutines.CompletableDeferred
 
 interface LoaderQueue<K, V> {
 
-    suspend fun enqueue(key: K, deferred: CompletableDeferred<V>)
+    /**
+     * Adds an entry and returns the number of entries in the queue afterwards
+     * (Coroutine-Safe)
+     */
+    suspend fun enqueue(key: K, deferred: CompletableDeferred<V>): Int
 
     /**
      * returns all stored Items as List and clears the queue
-     * (Coroutine-Save)
+     * (Coroutine-Safe)
      */
     suspend fun getAllItemsAsList(): List<LoaderQueueEntry<K, CompletableDeferred<V>>>
 

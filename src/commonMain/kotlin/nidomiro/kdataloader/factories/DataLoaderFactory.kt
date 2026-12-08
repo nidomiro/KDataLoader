@@ -1,22 +1,20 @@
 package nidomiro.kdataloader.factories
 
-import nidomiro.kdataloader.*
+import nidomiro.kdataloader.DataLoader
+import nidomiro.kdataloader.ExecutionResult
+import nidomiro.kdataloader.prime
 
-typealias DataLoaderFactoryMethod<K, R> = (options: DataLoaderOptions<K, R>, batchLoader: BatchLoader<K, R>) -> DataLoader<K, R>
-
-open class DataLoaderFactory<K, R>(
-    @Suppress("MemberVisibilityCanBePrivate")
-    protected val optionsFactory: () -> DataLoaderOptions<K, R>,
-    @Suppress("MemberVisibilityCanBePrivate")
-    protected val batchLoader: BatchLoader<K, R>,
-    @Suppress("MemberVisibilityCanBePrivate")
-    protected val cachePrimes: Map<K, ExecutionResult<R>>,
-    protected val factoryMethod: DataLoaderFactoryMethod<K, R>
+/**
+ * Creates independent [DataLoader]s with the same configuration, each primed with [cachePrimes].
+ */
+abstract class DataLoaderFactory<K, R>(
+    private val cachePrimes: Map<K, ExecutionResult<R>>,
 ) {
 
-    suspend fun constructNew(): DataLoader<K, R> {
-        val dataLoader = factoryMethod(optionsFactory(), batchLoader)
-        cachePrimes.forEach { (key, value) -> dataLoader.prime(key, value) }
-        return dataLoader
+    abstract suspend fun constructNew(): DataLoader<K, R>
+
+    protected suspend fun <L : DataLoader<K, R>> L.withPrimes(): L {
+        cachePrimes.forEach { (key, value) -> prime(key, value) }
+        return this
     }
 }
