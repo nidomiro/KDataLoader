@@ -259,6 +259,7 @@ fun loads_a_value() = runTest {
 ## Versioning
 
 This Library uses [Semantic Versioning](https://semver.org/).
+Breaking changes only come with a new major version; [docs/migrations](docs/migrations) describes how to migrate, e.g. [from 0.6 to 1.0](docs/migrations/0.6-to-1.0.md).
 
 ## License
 

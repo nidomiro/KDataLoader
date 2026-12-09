@@ -5,7 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import nidomiro.kdataloader.BatchLoader
 import nidomiro.kdataloader.DataLoader
 import nidomiro.kdataloader.ExecutionResult
-import nidomiro.kdataloader.TimedAutoDispatcherImpl
+import nidomiro.kdataloader.TimedDataLoader
 import nidomiro.kdataloader.factories.SimpleDataLoaderFactory
 import nidomiro.kdataloader.factories.TimedAutoDispatcherDataLoaderFactory
 import nidomiro.kdataloader.prime
@@ -114,14 +114,14 @@ public fun <K, R> dataLoaderFactory(
 
 /**
  * Creates a [DataLoader] that dispatches on its own, see [TimedDataLoaderOptionsDSL]. It runs in
- * [scope] (its job and dispatcher) until [scope] or the loader ([TimedAutoDispatcherImpl.cancel])
- * is cancelled; in tests, pass `backgroundScope` of `runTest` to run on virtual time.
+ * [scope] (its job and dispatcher) until [scope] or the loader ([TimedDataLoader.cancel]) is
+ * cancelled; in tests, pass `backgroundScope` of `runTest` to run on virtual time.
  */
 public suspend fun <K, R> timedDataLoader(
     batchLoader: BatchLoader<K, R>,
     scope: CoroutineScope,
     block: (TimedDataLoaderDSL<K, R>.() -> Unit)? = null,
-): TimedAutoDispatcherImpl<K, R> {
+): TimedDataLoader<K, R> {
     return timedDataLoaderFactory(batchLoader, block).constructNew(scope)
 }
 
