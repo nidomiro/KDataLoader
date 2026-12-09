@@ -27,6 +27,13 @@ abstract interface <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader/DataL
     abstract suspend fun prime(#A, kotlin/Throwable) // nidomiro.kdataloader/DataLoader.prime|prime(1:0;kotlin.Throwable){}[0]
 }
 
+abstract interface <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader/TimedDataLoader : nidomiro.kdataloader/DataLoader<#A, #B> { // nidomiro.kdataloader/TimedDataLoader|null[0]
+    abstract val options // nidomiro.kdataloader/TimedDataLoader.options|{}options[0]
+        abstract fun <get-options>(): nidomiro.kdataloader/TimedAutoDispatcherDataLoaderOptions<#A, #B> // nidomiro.kdataloader/TimedDataLoader.options.<get-options>|<get-options>(){}[0]
+
+    abstract suspend fun cancel() // nidomiro.kdataloader/TimedDataLoader.cancel|cancel(){}[0]
+}
+
 abstract interface nidomiro.kdataloader.statistics/StatisticsCollector { // nidomiro.kdataloader.statistics/StatisticsCollector|null[0]
     abstract suspend fun createStatisticsSnapshot(): nidomiro.kdataloader.statistics/DataLoaderStatistics // nidomiro.kdataloader.statistics/StatisticsCollector.createStatisticsSnapshot|createStatisticsSnapshot(){}[0]
     abstract suspend fun incBatchCallsExecuted() // nidomiro.kdataloader.statistics/StatisticsCollector.incBatchCallsExecuted|incBatchCallsExecuted(){}[0]
@@ -83,13 +90,13 @@ final class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader.dsl/TimedDat
 final class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader.factories/SimpleDataLoaderFactory : nidomiro.kdataloader.factories/DataLoaderFactory<#A, #B> { // nidomiro.kdataloader.factories/SimpleDataLoaderFactory|null[0]
     constructor <init>(kotlin/Function0<nidomiro.kdataloader/DataLoaderOptions<#A, #B>>, kotlin.collections/Map<#A, nidomiro.kdataloader/ExecutionResult<#B>>, kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>, kotlin/Function0<nidomiro.kdataloader.statistics/StatisticsCollector> = ...) // nidomiro.kdataloader.factories/SimpleDataLoaderFactory.<init>|<init>(kotlin.Function0<nidomiro.kdataloader.DataLoaderOptions<1:0,1:1>>;kotlin.collections.Map<1:0,nidomiro.kdataloader.ExecutionResult<1:1>>;kotlin.coroutines.SuspendFunction1<kotlin.collections.List<1:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<1:1>>>;kotlin.Function0<nidomiro.kdataloader.statistics.StatisticsCollector>){}[0]
 
-    final suspend fun constructNew(): nidomiro.kdataloader/SimpleDataLoaderImpl<#A, #B> // nidomiro.kdataloader.factories/SimpleDataLoaderFactory.constructNew|constructNew(){}[0]
+    final suspend fun constructNew(): nidomiro.kdataloader/DataLoader<#A, #B> // nidomiro.kdataloader.factories/SimpleDataLoaderFactory.constructNew|constructNew(){}[0]
 }
 
 final class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader.factories/TimedAutoDispatcherDataLoaderFactory : nidomiro.kdataloader.factories/DataLoaderFactory<#A, #B> { // nidomiro.kdataloader.factories/TimedAutoDispatcherDataLoaderFactory|null[0]
     constructor <init>(kotlin/Function0<nidomiro.kdataloader/TimedAutoDispatcherDataLoaderOptions<#A, #B>>, kotlin.collections/Map<#A, nidomiro.kdataloader/ExecutionResult<#B>>, kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>, kotlin/Function0<nidomiro.kdataloader.statistics/StatisticsCollector> = ...) // nidomiro.kdataloader.factories/TimedAutoDispatcherDataLoaderFactory.<init>|<init>(kotlin.Function0<nidomiro.kdataloader.TimedAutoDispatcherDataLoaderOptions<1:0,1:1>>;kotlin.collections.Map<1:0,nidomiro.kdataloader.ExecutionResult<1:1>>;kotlin.coroutines.SuspendFunction1<kotlin.collections.List<1:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<1:1>>>;kotlin.Function0<nidomiro.kdataloader.statistics.StatisticsCollector>){}[0]
 
-    final suspend fun constructNew(kotlinx.coroutines/CoroutineScope): nidomiro.kdataloader/TimedAutoDispatcherImpl<#A, #B> // nidomiro.kdataloader.factories/TimedAutoDispatcherDataLoaderFactory.constructNew|constructNew(kotlinx.coroutines.CoroutineScope){}[0]
+    final suspend fun constructNew(kotlinx.coroutines/CoroutineScope): nidomiro.kdataloader/TimedDataLoader<#A, #B> // nidomiro.kdataloader.factories/TimedAutoDispatcherDataLoaderFactory.constructNew|constructNew(kotlinx.coroutines.CoroutineScope){}[0]
 }
 
 final class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader/CoroutineMapCache : nidomiro.kdataloader/Cache<#A, #B> { // nidomiro.kdataloader/CoroutineMapCache|null[0]
@@ -110,17 +117,6 @@ final class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader/TimedAutoDis
         final fun <get-maxWaitInterval>(): kotlin/Long? // nidomiro.kdataloader/TimedAutoDispatcherDataLoaderOptions.maxWaitInterval.<get-maxWaitInterval>|<get-maxWaitInterval>(){}[0]
     final val waitInterval // nidomiro.kdataloader/TimedAutoDispatcherDataLoaderOptions.waitInterval|{}waitInterval[0]
         final fun <get-waitInterval>(): kotlin/Long // nidomiro.kdataloader/TimedAutoDispatcherDataLoaderOptions.waitInterval.<get-waitInterval>|<get-waitInterval>(){}[0]
-}
-
-final class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader/TimedAutoDispatcherImpl : nidomiro.kdataloader/SimpleDataLoaderImpl<#A, #B> { // nidomiro.kdataloader/TimedAutoDispatcherImpl|null[0]
-    constructor <init>(nidomiro.kdataloader/TimedAutoDispatcherDataLoaderOptions<#A, #B>, kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>, kotlinx.coroutines/CoroutineScope, nidomiro.kdataloader.statistics/StatisticsCollector = ...) // nidomiro.kdataloader/TimedAutoDispatcherImpl.<init>|<init>(nidomiro.kdataloader.TimedAutoDispatcherDataLoaderOptions<1:0,1:1>;kotlin.coroutines.SuspendFunction1<kotlin.collections.List<1:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<1:1>>>;kotlinx.coroutines.CoroutineScope;nidomiro.kdataloader.statistics.StatisticsCollector){}[0]
-
-    final val options // nidomiro.kdataloader/TimedAutoDispatcherImpl.options|{}options[0]
-        final fun <get-options>(): nidomiro.kdataloader/TimedAutoDispatcherDataLoaderOptions<#A, #B> // nidomiro.kdataloader/TimedAutoDispatcherImpl.options.<get-options>|<get-options>(){}[0]
-
-    final suspend fun cancel() // nidomiro.kdataloader/TimedAutoDispatcherImpl.cancel|cancel(){}[0]
-    final suspend fun loadAsync(#A): kotlinx.coroutines/Deferred<#B> // nidomiro.kdataloader/TimedAutoDispatcherImpl.loadAsync|loadAsync(1:0){}[0]
-    final suspend fun loadManyAsync(kotlin/Array<out #A>...): kotlinx.coroutines/Deferred<kotlin.collections/List<#B>> // nidomiro.kdataloader/TimedAutoDispatcherImpl.loadManyAsync|loadManyAsync(kotlin.Array<out|1:0>...){}[0]
 }
 
 final class nidomiro.kdataloader.statistics/DataLoaderStatistics { // nidomiro.kdataloader.statistics/DataLoaderStatistics|null[0]
@@ -194,24 +190,6 @@ open class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader/DataLoaderOpt
         final fun <get-cacheExceptions>(): kotlin/Boolean // nidomiro.kdataloader/DataLoaderOptions.cacheExceptions.<get-cacheExceptions>|<get-cacheExceptions>(){}[0]
 }
 
-open class <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader/SimpleDataLoaderImpl : nidomiro.kdataloader/DataLoader<#A, #B> { // nidomiro.kdataloader/SimpleDataLoaderImpl|null[0]
-    constructor <init>(kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>) // nidomiro.kdataloader/SimpleDataLoaderImpl.<init>|<init>(kotlin.coroutines.SuspendFunction1<kotlin.collections.List<1:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<1:1>>>){}[0]
-    constructor <init>(nidomiro.kdataloader/DataLoaderOptions<#A, #B>, kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>) // nidomiro.kdataloader/SimpleDataLoaderImpl.<init>|<init>(nidomiro.kdataloader.DataLoaderOptions<1:0,1:1>;kotlin.coroutines.SuspendFunction1<kotlin.collections.List<1:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<1:1>>>){}[0]
-    constructor <init>(nidomiro.kdataloader/DataLoaderOptions<#A, #B>, nidomiro.kdataloader.statistics/StatisticsCollector, kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>) // nidomiro.kdataloader/SimpleDataLoaderImpl.<init>|<init>(nidomiro.kdataloader.DataLoaderOptions<1:0,1:1>;nidomiro.kdataloader.statistics.StatisticsCollector;kotlin.coroutines.SuspendFunction1<kotlin.collections.List<1:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<1:1>>>){}[0]
-
-    open val options // nidomiro.kdataloader/SimpleDataLoaderImpl.options|{}options[0]
-        open fun <get-options>(): nidomiro.kdataloader/DataLoaderOptions<#A, #B> // nidomiro.kdataloader/SimpleDataLoaderImpl.options.<get-options>|<get-options>(){}[0]
-
-    open suspend fun clear(#A) // nidomiro.kdataloader/SimpleDataLoaderImpl.clear|clear(1:0){}[0]
-    open suspend fun clearAll() // nidomiro.kdataloader/SimpleDataLoaderImpl.clearAll|clearAll(){}[0]
-    open suspend fun createStatisticsSnapshot(): nidomiro.kdataloader.statistics/DataLoaderStatistics // nidomiro.kdataloader/SimpleDataLoaderImpl.createStatisticsSnapshot|createStatisticsSnapshot(){}[0]
-    open suspend fun dispatch() // nidomiro.kdataloader/SimpleDataLoaderImpl.dispatch|dispatch(){}[0]
-    open suspend fun loadAsync(#A): kotlinx.coroutines/Deferred<#B> // nidomiro.kdataloader/SimpleDataLoaderImpl.loadAsync|loadAsync(1:0){}[0]
-    open suspend fun loadManyAsync(kotlin/Array<out #A>...): kotlinx.coroutines/Deferred<kotlin.collections/List<#B>> // nidomiro.kdataloader/SimpleDataLoaderImpl.loadManyAsync|loadManyAsync(kotlin.Array<out|1:0>...){}[0]
-    open suspend fun prime(#A, #B) // nidomiro.kdataloader/SimpleDataLoaderImpl.prime|prime(1:0;1:1){}[0]
-    open suspend fun prime(#A, kotlin/Throwable) // nidomiro.kdataloader/SimpleDataLoaderImpl.prime|prime(1:0;kotlin.Throwable){}[0]
-}
-
 sealed class <#A: out kotlin/Any?> nidomiro.kdataloader/ExecutionResult { // nidomiro.kdataloader/ExecutionResult|null[0]
     final class <#A1: out kotlin/Any?> Success : nidomiro.kdataloader/ExecutionResult<#A1> { // nidomiro.kdataloader/ExecutionResult.Success|null[0]
         constructor <init>(#A1) // nidomiro.kdataloader/ExecutionResult.Success.<init>|<init>(1:0){}[0]
@@ -263,4 +241,4 @@ final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> (nidomiro.kdataloader/Cache
 final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> (nidomiro.kdataloader/DataLoader<#A, #B>).nidomiro.kdataloader/prime(kotlin/Pair<#A, #B>) // nidomiro.kdataloader/prime|prime@nidomiro.kdataloader.DataLoader<0:0,0:1>(kotlin.Pair<0:0,0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> (nidomiro.kdataloader/DataLoader<#A, #B>).nidomiro.kdataloader/prime(kotlin/Pair<#A, kotlin/Throwable>) // nidomiro.kdataloader/prime|prime@nidomiro.kdataloader.DataLoader<0:0,0:1>(kotlin.Pair<0:0,kotlin.Throwable>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader.dsl/dataLoader(kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>, kotlin/Function1<nidomiro.kdataloader.dsl/DataLoaderDSL<#A, #B>, kotlin/Unit>? = ...): nidomiro.kdataloader/DataLoader<#A, #B> // nidomiro.kdataloader.dsl/dataLoader|dataLoader(kotlin.coroutines.SuspendFunction1<kotlin.collections.List<0:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<0:1>>>;kotlin.Function1<nidomiro.kdataloader.dsl.DataLoaderDSL<0:0,0:1>,kotlin.Unit>?){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
-final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader.dsl/timedDataLoader(kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>, kotlinx.coroutines/CoroutineScope, kotlin/Function1<nidomiro.kdataloader.dsl/TimedDataLoaderDSL<#A, #B>, kotlin/Unit>? = ...): nidomiro.kdataloader/TimedAutoDispatcherImpl<#A, #B> // nidomiro.kdataloader.dsl/timedDataLoader|timedDataLoader(kotlin.coroutines.SuspendFunction1<kotlin.collections.List<0:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<0:1>>>;kotlinx.coroutines.CoroutineScope;kotlin.Function1<nidomiro.kdataloader.dsl.TimedDataLoaderDSL<0:0,0:1>,kotlin.Unit>?){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
+final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> nidomiro.kdataloader.dsl/timedDataLoader(kotlin.coroutines/SuspendFunction1<kotlin.collections/List<#A>, kotlin.collections/List<nidomiro.kdataloader/ExecutionResult<#B>>>, kotlinx.coroutines/CoroutineScope, kotlin/Function1<nidomiro.kdataloader.dsl/TimedDataLoaderDSL<#A, #B>, kotlin/Unit>? = ...): nidomiro.kdataloader/TimedDataLoader<#A, #B> // nidomiro.kdataloader.dsl/timedDataLoader|timedDataLoader(kotlin.coroutines.SuspendFunction1<kotlin.collections.List<0:0>,kotlin.collections.List<nidomiro.kdataloader.ExecutionResult<0:1>>>;kotlinx.coroutines.CoroutineScope;kotlin.Function1<nidomiro.kdataloader.dsl.TimedDataLoaderDSL<0:0,0:1>,kotlin.Unit>?){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]

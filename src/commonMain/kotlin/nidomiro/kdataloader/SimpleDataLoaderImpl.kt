@@ -5,12 +5,16 @@ import nidomiro.kdataloader.statistics.DataLoaderStatistics
 import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import nidomiro.kdataloader.statistics.StatisticsCollector
 
-public open class SimpleDataLoaderImpl<K, R>(
+/**
+ * The [DataLoader] behind `dataLoader` and `dataLoaderFactory`; `open` for
+ * [TimedAutoDispatcherImpl].
+ */
+internal open class SimpleDataLoaderImpl<K, R>(
     override val options: DataLoaderOptions<K, R>,
     private val statisticsCollector: StatisticsCollector,
     private val batchLoader: BatchLoader<K, R>,
 ) : DataLoader<K, R> {
-    public constructor(
+    constructor(
         options: DataLoaderOptions<K, R>,
         batchLoader: BatchLoader<K, R>,
     ) : this(
@@ -19,7 +23,7 @@ public open class SimpleDataLoaderImpl<K, R>(
         batchLoader,
     )
 
-    public constructor(batchLoader: BatchLoader<K, R>) : this(DataLoaderOptions(), batchLoader)
+    constructor(batchLoader: BatchLoader<K, R>) : this(DataLoaderOptions(), batchLoader)
 
     private val queue: LoaderQueue<K, R> = DefaultLoaderQueueImpl()
 

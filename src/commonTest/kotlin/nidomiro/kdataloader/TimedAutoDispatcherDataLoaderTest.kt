@@ -99,7 +99,7 @@ class TimedAutoDispatcherDataLoaderTest {
 
         assertThat(result.exceptionOrNull()).isNotNull().all {
             isInstanceOf<IllegalStateException>()
-            hasMessage("TimedAutoDispatcherImpl is cancelled")
+            hasMessage("TimedDataLoader is cancelled")
         }
     }
 
@@ -117,7 +117,7 @@ class TimedAutoDispatcherDataLoaderTest {
         val statistics = dataLoader.createStatisticsSnapshot()
 
         assertThat(failure).isNotNull().isInstanceOf<IllegalStateException>()
-        assertThat(failure!!.message).isEqualTo("TimedAutoDispatcherImpl is cancelled")
+        assertThat(failure!!.message).isEqualTo("TimedDataLoader is cancelled")
         assertThat(statistics.loadAsyncMethodCalled to statistics.objectsRequested)
             .isEqualTo(0L to 0L)
     }

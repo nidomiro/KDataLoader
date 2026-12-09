@@ -107,7 +107,7 @@ class TimedAutoDispatcherDataLoaderFactoryTest {
             listOf(loader1, loader2).map { loader ->
                 runCatching { loader.loadAsync(1).await() }.fold({ it.toString() }, { it.message })
             }
-        assertThat(results).isEqualTo(listOf("TimedAutoDispatcherImpl is cancelled", "1"))
+        assertThat(results).isEqualTo(listOf("TimedDataLoader is cancelled", "1"))
         request2.cancel()
     }
 }

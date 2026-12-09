@@ -88,6 +88,6 @@ class TimedDataLoaderDSLTest {
         scope.cancel()
 
         assertThat(runCatching { dataLoader.loadAsync(1) }.exceptionOrNull()?.message)
-            .isEqualTo("TimedAutoDispatcherImpl is cancelled")
+            .isEqualTo("TimedDataLoader is cancelled")
     }
 }
