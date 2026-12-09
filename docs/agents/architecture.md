@@ -7,10 +7,11 @@ All code is in `src/commonMain/kotlin/nidomiro/kdataloader/`.
 | Type | Role |
 |---|---|
 | `DataLoader<K, R>` | Public interface: `loadAsync`, `loadManyAsync`, `dispatch`, `clear`, `clearAll`, `prime`, `createStatisticsSnapshot`. |
+| `TimedDataLoader<K, R>` | Public interface of the timed loader: `DataLoader` plus `cancel()` and the timed `options`. |
 | `BatchLoader<K, R>` | `suspend (List<K>) -> List<ExecutionResult<R>>`, supplied by the user. Must return one result per key, in key order. |
 | `ExecutionResult` | `Success(value)` or `Failure(throwable)`, per key. |
-| `SimpleDataLoaderImpl` | Core implementation. Loads are queued until `dispatch()`. `open` so the timed loader can hook in. |
-| `TimedAutoDispatcherImpl` | Subclass that dispatches on its own, driven by timers in a caller-provided `CoroutineScope`. |
+| `SimpleDataLoaderImpl` | `internal` core implementation. Loads are queued until `dispatch()`. `open` so the timed loader can hook in. |
+| `TimedAutoDispatcherImpl` | `internal` subclass implementing `TimedDataLoader`: dispatches on its own, driven by timers in a caller-provided `CoroutineScope`. |
 | `LoaderQueue` / `DefaultLoaderQueueImpl` | Mutex-guarded queue of `(key, CompletableDeferred)` waiting for the next dispatch. |
 | `Cache` / `CoroutineMapCache` | Coroutine-safe map from key to the shared load `Deferred`. Pluggable via the DSL. |
 | `DataLoaderOptions` / `TimedAutoDispatcherDataLoaderOptions` | Cache, `cacheExceptions`, `BatchMode`; timed adds `waitInterval`, `maxWaitInterval`, `maxBatchSize`. |

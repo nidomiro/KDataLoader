@@ -6,17 +6,15 @@ import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import nidomiro.kdataloader.statistics.StatisticsCollector
 
 /**
- * A [DataLoader] that dispatches on its own, see [TimedAutoDispatcherDataLoaderOptions] for when.
- * Its timers and dispatches run in [scope] (its job and dispatcher): cancelling [scope] cancels the
- * loader, [cancel] stops only the loader. In tests, pass `backgroundScope` of `runTest` to run on
- * virtual time.
+ * [TimedDataLoader] on top of [SimpleDataLoaderImpl]. Its timers and dispatches run in [scope] (its
+ * job and dispatcher).
  */
-public class TimedAutoDispatcherImpl<K, R>(
+internal class TimedAutoDispatcherImpl<K, R>(
     override val options: TimedAutoDispatcherDataLoaderOptions<K, R>,
     batchLoader: BatchLoader<K, R>,
     scope: CoroutineScope,
     statisticsCollector: StatisticsCollector = SimpleStatisticsCollector(),
-) : SimpleDataLoaderImpl<K, R>(options, statisticsCollector, batchLoader) {
+) : SimpleDataLoaderImpl<K, R>(options, statisticsCollector, batchLoader), TimedDataLoader<K, R> {
 
     private sealed interface Signal {
         data object LoadQueued : Signal
@@ -93,15 +91,14 @@ public class TimedAutoDispatcherImpl<K, R>(
         }
     }
 
-    /** Stops the timers and dispatches the loads queued so far; afterwards new loads fail. */
-    public suspend fun cancel() {
+    override suspend fun cancel() {
         job.cancel()
         signals.close()
         dispatch()
     }
 
     private fun ensureActive() {
-        check(job.isActive) { "TimedAutoDispatcherImpl is cancelled" }
+        check(job.isActive) { "TimedDataLoader is cancelled" }
     }
 
     override fun onLoadQueued(pendingLoads: Int) {

@@ -5,12 +5,13 @@ import nidomiro.kdataloader.BatchLoader
 import nidomiro.kdataloader.ExecutionResult
 import nidomiro.kdataloader.TimedAutoDispatcherDataLoaderOptions
 import nidomiro.kdataloader.TimedAutoDispatcherImpl
+import nidomiro.kdataloader.TimedDataLoader
 import nidomiro.kdataloader.statistics.SimpleStatisticsCollector
 import nidomiro.kdataloader.statistics.StatisticsCollector
 
 /**
- * Creates [TimedAutoDispatcherImpl]s; [optionsFactory] and [statisticsCollectorFactory] are called
- * once per loader.
+ * Creates [TimedDataLoader]s; [optionsFactory] and [statisticsCollectorFactory] are called once per
+ * loader.
  */
 public class TimedAutoDispatcherDataLoaderFactory<K, R>(
     private val optionsFactory: () -> TimedAutoDispatcherDataLoaderOptions<K, R>,
@@ -22,10 +23,10 @@ public class TimedAutoDispatcherDataLoaderFactory<K, R>(
 ) : DataLoaderFactory<K, R>(cachePrimes) {
 
     /**
-     * Creates a loader that runs in [scope], e.g. the scope of one request; see
-     * [TimedAutoDispatcherImpl] for how [scope] and the loader's lifecycle relate.
+     * Creates a loader that runs in [scope], e.g. the scope of one request; see [TimedDataLoader]
+     * for how [scope] and the loader's lifecycle relate.
      */
-    public suspend fun constructNew(scope: CoroutineScope): TimedAutoDispatcherImpl<K, R> =
+    public suspend fun constructNew(scope: CoroutineScope): TimedDataLoader<K, R> =
         TimedAutoDispatcherImpl(optionsFactory(), batchLoader, scope, statisticsCollectorFactory())
             .withPrimes()
 }

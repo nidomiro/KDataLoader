@@ -88,21 +88,6 @@ public final class nidomiro/kdataloader/ExecutionResult$Success : nidomiro/kdata
 	public fun toString ()Ljava/lang/String;
 }
 
-public class nidomiro/kdataloader/SimpleDataLoaderImpl : nidomiro/kdataloader/DataLoader {
-	public fun <init> (Lkotlin/jvm/functions/Function2;)V
-	public fun <init> (Lnidomiro/kdataloader/DataLoaderOptions;Lkotlin/jvm/functions/Function2;)V
-	public fun <init> (Lnidomiro/kdataloader/DataLoaderOptions;Lnidomiro/kdataloader/statistics/StatisticsCollector;Lkotlin/jvm/functions/Function2;)V
-	public fun clear (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun clearAll (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun createStatisticsSnapshot (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun dispatch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun getOptions ()Lnidomiro/kdataloader/DataLoaderOptions;
-	public fun loadAsync (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun loadManyAsync ([Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun prime (Ljava/lang/Object;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun prime (Ljava/lang/Object;Ljava/lang/Throwable;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public final class nidomiro/kdataloader/TimedAutoDispatcherDataLoaderOptions : nidomiro/kdataloader/DataLoaderOptions {
 	public fun <init> ()V
 	public fun <init> (JLnidomiro/kdataloader/Cache;ZLnidomiro/kdataloader/BatchMode;Ljava/lang/Long;Ljava/lang/Integer;)V
@@ -112,14 +97,10 @@ public final class nidomiro/kdataloader/TimedAutoDispatcherDataLoaderOptions : n
 	public final fun getWaitInterval ()J
 }
 
-public final class nidomiro/kdataloader/TimedAutoDispatcherImpl : nidomiro/kdataloader/SimpleDataLoaderImpl {
-	public fun <init> (Lnidomiro/kdataloader/TimedAutoDispatcherDataLoaderOptions;Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lnidomiro/kdataloader/statistics/StatisticsCollector;)V
-	public synthetic fun <init> (Lnidomiro/kdataloader/TimedAutoDispatcherDataLoaderOptions;Lkotlin/jvm/functions/Function2;Lkotlinx/coroutines/CoroutineScope;Lnidomiro/kdataloader/statistics/StatisticsCollector;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun cancel (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+public abstract interface class nidomiro/kdataloader/TimedDataLoader : nidomiro/kdataloader/DataLoader {
+	public abstract fun cancel (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public synthetic fun getOptions ()Lnidomiro/kdataloader/DataLoaderOptions;
-	public fun getOptions ()Lnidomiro/kdataloader/TimedAutoDispatcherDataLoaderOptions;
-	public fun loadAsync (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun loadManyAsync ([Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getOptions ()Lnidomiro/kdataloader/TimedAutoDispatcherDataLoaderOptions;
 }
 
 public abstract class nidomiro/kdataloader/dsl/BaseDataLoaderDSL {
