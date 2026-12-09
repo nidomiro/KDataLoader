@@ -16,7 +16,7 @@ Kotlin Multiplatform implementation of [DataLoader](https://github.com/graphql/d
 - `buildSrc/src/main/kotlin/Constants.kt`: POM metadata (license, developers, SCM).
 - `gradle/libs.versions.toml`: all dependency and plugin versions.
 - `api/`: ABI dumps, checked by `check`.
-- `docs/modernization-plan.md`: maintainer task list, not user docs.
+- `docs/migrations/`: user-facing migration guides, one per version with breaking changes (`0.6-to-1.0.md`).
 
 # Tooling
 
@@ -56,7 +56,7 @@ Kotlin Multiplatform implementation of [DataLoader](https://github.com/graphql/d
 
 - The public API is tracked in `api/KDataLoader.api` (JVM) and `api/KDataLoader.klib.api` (other targets). `checkKotlinAbi` fails on any change.
 - Change the dumps only for intended API changes: run `./gradlew updateKotlinAbi` and commit the dumps with the change.
-- Breaking changes need `!` in the commit type (e.g. `feat!:`) and should be called out; the version is pre-1.0, so breaking changes bump the minor version.
+- Breaking changes need `!` in the commit type (e.g. `feat!:`) and should be called out; from 1.0 on they bump the major version. Describe each one, with code before and after, in the migration guide of the upcoming version in `docs/migrations/`.
 - `kotlinx-coroutines-core` is an `api` dependency because `Deferred` and `CoroutineScope` are part of the public API.
 
 # Tests
