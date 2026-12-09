@@ -9,7 +9,7 @@ plugins {
 
 group = "de.nidomiro"
 
-version = "1.0.0-rc.1" // gregor:version
+version = "1.0.0" // gregor:version
 
 repositories {
     mavenCentral()

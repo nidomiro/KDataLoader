@@ -124,7 +124,7 @@ repositories {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("de.nidomiro:KDataLoader:0.6.0")
+            implementation("de.nidomiro:KDataLoader:1.0.0")
         }
     }
 }
@@ -141,7 +141,7 @@ Build tools without Gradle module metadata, like Maven, need the platform artifa
 <dependency>
     <groupId>de.nidomiro</groupId>
     <artifactId>KDataLoader-jvm</artifactId>
-    <version>0.6.0</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 <!-- gregor:end -->
