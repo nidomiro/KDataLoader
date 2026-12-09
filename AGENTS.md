@@ -16,7 +16,6 @@ Kotlin Multiplatform implementation of [DataLoader](https://github.com/graphql/d
 - `buildSrc/src/main/kotlin/Constants.kt`: POM metadata (license, developers, SCM).
 - `gradle/libs.versions.toml`: all dependency and plugin versions.
 - `api/`: ABI dumps, checked by `check`.
-- `docs/modernization-plan.md`: maintainer task list, not user docs.
 - `docs/migrations/`: user-facing migration guides, one per version with breaking changes (`0.6-to-1.0.md`).
 
 # Tooling
