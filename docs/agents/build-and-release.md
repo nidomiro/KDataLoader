@@ -5,7 +5,7 @@
 - Kotlin Multiplatform with targets: `jvm`, `js` (Node.js and browser), `wasmJs` (Node.js only, because browser tests need a recent Chrome), `linuxX64`, `macosArm64`, iOS, tvOS and watchOS. The list and the reasons for missing targets (`mingwX64`, `linuxArm64`, …) are in `nativeTargets`.
 - JVM: toolchain 25, bytecode `jvmTarget` 17. The extra test run `java17` (`jvmJava17Test`) runs the JVM tests on a Java 17 runtime, so the bytecode level cannot rise unnoticed.
 - `explicitApi()` and `abiValidation()` are on; see the public API section in `AGENTS.md`.
-- Plugins (versions in `gradle/libs.versions.toml`): Kotlin Multiplatform, `com.vanniktech.maven.publish`, atomicfu (lock-free counters in common code), Spotless.
+- Plugins (versions in `gradle/libs.versions.toml`): Kotlin Multiplatform, `com.vanniktech.maven.publish`, atomicfu (lock-free counters and the cache's short lock in common code), Spotless.
 - New dependencies and plugins go into `gradle/libs.versions.toml` and are referenced via `libs.…`. Renovate (`renovate.json`) updates them, the Gradle wrapper, the actions and the `mise.toml` tools daily, once a release is at least 2 days old.
 
 ## CI (`.github/workflows/ci.yml`)

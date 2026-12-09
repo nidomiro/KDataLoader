@@ -5,6 +5,9 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isSameInstanceAs
 import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 class CoroutineMapCacheTest {
 
@@ -81,5 +84,72 @@ class CoroutineMapCacheTest {
         cache.clear()
 
         assertThat(listOf(cache.clear("A"), cache.clear("B"))).isEqualTo(listOf(null, null))
+    }
+
+    @Test
+    fun a_hit_does_not_wait_for_a_running_generator_of_another_key() = runBlockingWithTimeout {
+        val cache = CoroutineMapCache<String, Int>()
+        cache.getOrCreate("A") { CompletableDeferred(1) }
+        val generatorStarted = CompletableDeferred<Unit>()
+        val releaseGenerator = CompletableDeferred<Unit>()
+        val creatingB = launch {
+            cache.getOrCreate("B") {
+                generatorStarted.complete(Unit)
+                releaseGenerator.await()
+                CompletableDeferred(2)
+            }
+        }
+        generatorStarted.await()
+
+        // with the generator of "B" suspended, a hit of "A" must not wait for it
+        val hit = cache.getOrCreate("A") { CompletableDeferred(-1) }
+        releaseGenerator.complete(Unit)
+        creatingB.join()
+
+        assertThat(hit.await()).isEqualTo(1)
+    }
+
+    @Test
+    fun concurrent_misses_of_one_key_call_the_generator_once() = runBlockingWithTimeout {
+        val cache = CoroutineMapCache<String, Int>()
+        val releaseGenerator = CompletableDeferred<Unit>()
+        var generatorCalls = 0
+        var hits = 0
+        val generator: suspend (String) -> CompletableDeferred<Int> = {
+            generatorCalls++
+            releaseGenerator.await()
+            CompletableDeferred(generatorCalls)
+        }
+
+        val first = async { cache.getOrCreate("A", generator, { hits++ }) }
+        val second = async { cache.getOrCreate("A", generator, { hits++ }) }
+        yield() // both reach the cache while the generator is suspended
+        releaseGenerator.complete(Unit)
+
+        assertThat(second.await()).isSameInstanceAs(first.await())
+        assertThat(Triple(generatorCalls, hits, first.await().await())).isEqualTo(Triple(1, 1, 1))
+    }
+
+    @Test
+    fun clear_does_not_wait_for_a_running_generator_of_its_key() = runBlockingWithTimeout {
+        val cache = CoroutineMapCache<String, Int>()
+        val generatorStarted = CompletableDeferred<Unit>()
+        val releaseGenerator = CompletableDeferred<Unit>()
+        val created = async {
+            cache.getOrCreate("A") {
+                generatorStarted.complete(Unit)
+                releaseGenerator.await()
+                CompletableDeferred(1)
+            }
+        }
+        generatorStarted.await()
+
+        // the clear happens before the entry exists, so it removes nothing and the new entry stays
+        val removed = cache.clear("A")
+        releaseGenerator.complete(Unit)
+
+        assertThat(removed).isEqualTo(null)
+        assertThat(cache.getOrCreate("A") { CompletableDeferred(-1) })
+            .isSameInstanceAs(created.await())
     }
 }

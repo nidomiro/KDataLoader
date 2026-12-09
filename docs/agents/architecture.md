@@ -13,7 +13,7 @@ All code is in `src/commonMain/kotlin/nidomiro/kdataloader/`.
 | `SimpleDataLoaderImpl` | `internal` core implementation. Loads are queued until `dispatch()`. `open` so the timed loader can hook in. |
 | `TimedAutoDispatcherImpl` | `internal` subclass implementing `TimedDataLoader`: dispatches on its own, driven by timers in a caller-provided `CoroutineScope`. |
 | `LoaderQueue` / `DefaultLoaderQueueImpl` | Mutex-guarded queue of `(key, CompletableDeferred)` waiting for the next dispatch. |
-| `Cache` / `CoroutineMapCache` | Coroutine-safe map from key to the shared load `Deferred`. Pluggable via the DSL. |
+| `Cache` / `CoroutineMapCache` | Coroutine-safe map from key to the shared load `Deferred`. Pluggable via the DSL. `CoroutineMapCache`: hits, `clear` and `remove` take a short atomicfu lock that never suspends; generators (which may suspend) run one at a time under a `Mutex`. |
 | `DataLoaderOptions` / `TimedAutoDispatcherDataLoaderOptions` | Cache, `cacheExceptions`, `BatchMode`; timed adds `waitInterval`, `maxWaitInterval`, `maxBatchSize`. |
 | `BatchMode` | `LoadInBatch(batchSize)` (chunks a dispatch) or `LoadImmediately` (dispatch on every queued load). |
 | `StatisticsCollector` / `SimpleStatisticsCollector` | Counters (atomicfu atomics), snapshot as `DataLoaderStatistics`. |
