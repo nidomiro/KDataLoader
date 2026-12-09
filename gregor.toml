@@ -20,6 +20,7 @@ bump = { feat = "minor", fix = "patch", perf = "patch" }
 
 # Same sections as the former release-please setup; `test` and `ci` stay hidden.
 [changelog]
+exclude-commits = ['^chore\(release\):', '\bWIP\b']
 sections = [
   { title = "⚠ Breaking Changes", breaking = true },
   { title = "Features", types = ["feat"] },
